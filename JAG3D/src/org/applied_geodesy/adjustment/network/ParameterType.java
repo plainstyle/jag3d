@@ -31,6 +31,12 @@ public enum ParameterType {
 	POINT1D(5),
 	POINT2D(6),
 	POINT3D(7),
+
+	// Chios: one per-epoch Easting unknown (single coordinate column);
+	// the derived Northing comes from N = m_al*E + b̂ via the shared intercept.
+	POINT2D_DYNAMIC(13),
+	// Chios: shared best-fit line intercept b̂_Dj, one additional unknown per group.
+	BEST_FIT_LINE_INTERCEPT(14),
 	
 	ROTATION_X(8),
 	ROTATION_Y(9),

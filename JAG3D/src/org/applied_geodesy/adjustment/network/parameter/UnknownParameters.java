@@ -51,6 +51,7 @@ public class UnknownParameters implements Iterable<UnknownParameter> {
 				case POINT1D:
 				case POINT2D:
 				case POINT3D:
+				case POINT2D_DYNAMIC:
 					parameter.setColInJacobiMatrix(this.col);
 					this.increaseColumnCount(parameter.getParameterType());
 					sortedParameters.add(parameter);
@@ -107,6 +108,11 @@ public class UnknownParameters implements Iterable<UnknownParameter> {
 			break;
 			case POINT3D:
 				this.col += 3;
+				this.lastPointColumn = this.col;
+			break;
+			case POINT2D_DYNAMIC:
+				// one per-epoch Easting unknown only; Northing is derived
+				this.col += 1;
 				this.lastPointColumn = this.col;
 			break;
 			default:
