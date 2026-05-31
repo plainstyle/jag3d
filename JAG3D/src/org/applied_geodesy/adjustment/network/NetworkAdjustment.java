@@ -48,6 +48,7 @@ import org.applied_geodesy.adjustment.network.congruence.strain.Equation;
 import org.applied_geodesy.adjustment.network.congruence.strain.RestrictionType;
 import org.applied_geodesy.adjustment.network.congruence.strain.StrainAnalysisEquations;
 import org.applied_geodesy.adjustment.network.congruence.strain.parameter.StrainParameter;
+import org.applied_geodesy.adjustment.network.chios.DynamicScatter;
 import org.applied_geodesy.adjustment.network.observation.ComponentType;
 import org.applied_geodesy.adjustment.network.observation.DeltaZ;
 import org.applied_geodesy.adjustment.network.observation.Direction;
@@ -66,6 +67,7 @@ import org.applied_geodesy.adjustment.network.parameter.UnknownParameters;
 import org.applied_geodesy.adjustment.network.parameter.VerticalDeflection;
 import org.applied_geodesy.adjustment.network.parameter.VerticalDeflectionX;
 import org.applied_geodesy.adjustment.network.parameter.VerticalDeflectionY;
+import org.applied_geodesy.adjustment.network.point.DynamicPoint2D;
 import org.applied_geodesy.adjustment.network.point.Point;
 import org.applied_geodesy.adjustment.network.point.Point3D;
 import org.applied_geodesy.adjustment.statistic.BaardaMethodTestStatistic;
@@ -158,12 +160,71 @@ public class NetworkAdjustment implements Runnable {
 	private UnknownParameters unknownParameters = new UnknownParameters();
 	private ObservationGroup projectObservations = new ObservationGroup(-1, Double.NaN, Double.NaN, Double.NaN, Epoch.REFERENCE);
 	private RankDefect rankDefect = new RankDefect();
-	
+
 	//private String coVarExportPathAndFileName = null;
 	private AdjustmentResultWritable adjustmentResultWriter = null;
-	
+
+	private boolean isChiosDynamicScatterObservation(Observation observation) {
+		return observation instanceof Direction || observation instanceof HorizontalDistance;
+	}
+
+	private boolean isChiosDynamicEndpoint(Observation observation, Point point) {
+		return this.isChiosDynamicScatterObservation(observation) && point instanceof DynamicPoint2D;
+	}
+
+	private boolean scatterChiosDynamicEndpointPartials(Observation observation, Point point, boolean startPoint, DynamicScatter.Sink sink) {
+		if (!this.isChiosDynamicEndpoint(observation, point))
+			return false;
+
+		int baseCol = point.getColInJacobiMatrix();
+		if (baseCol >= 0) {
+			if (startPoint)
+				DynamicScatter.scatter(point, baseCol, observation.diffYs(), observation.diffXs(), sink);
+			else
+				DynamicScatter.scatter(point, baseCol, observation.diffYe(), observation.diffXe(), sink);
+		}
+		return true;
+	}
+
+	private void scatterChiosDynamicPointPartials(Observation observation, DynamicScatter.Sink sink) {
+		this.scatterChiosDynamicEndpointPartials(observation, observation.getStartPoint(), true, sink);
+		this.scatterChiosDynamicEndpointPartials(observation, observation.getEndPoint(), false, sink);
+	}
+
+	private void addChiosDynamicPartialsToLocalMatrix(Observation observation, Matrix matrix, int row, Map<Integer, Integer> global2LocalColumn) {
+		this.scatterChiosDynamicPointPartials(observation, (col, value) -> {
+			Integer localColumn = global2LocalColumn.get(col);
+			if (localColumn != null)
+				matrix.add(row, localColumn, value);
+		});
+	}
+
+	private double getChiosDynamicScatterCoefficient(Observation observation, int column) {
+		if (column < 0)
+			return 0.0;
+
+		double coefficient[] = new double[1];
+		this.scatterChiosDynamicPointPartials(observation, (col, value) -> {
+			if (col == column)
+				coefficient[0] += value;
+		});
+		return coefficient[0];
+	}
+
+	private double getChiosDynamicEndpointAQxxElement(Observation observation, Point point, boolean startPoint, int column) {
+		double aqxx[] = new double[1];
+		this.scatterChiosDynamicEndpointPartials(observation, point, startPoint, (col, value) -> aqxx[0] += value * this.Qxx.get(col, column));
+		return aqxx[0];
+	}
+
+	private double getChiosDynamicEndpointQllElement(Observation observationOne, Observation observationTwo, Point point, boolean startPoint) {
+		double qll[] = new double[1];
+		this.scatterChiosDynamicEndpointPartials(observationTwo, point, startPoint, (col, value) -> qll[0] += value * this.getAQxxElement(observationOne, col));
+		return qll[0];
+	}
+
 	/**
-	 * Berechnung von Vor-Faktoren zur Bestimmung von EP und EF*SP. Fuer terrestrische Beobachtung wird der Vor-Faktor 
+	 * Berechnung von Vor-Faktoren zur Bestimmung von EP und EF*SP. Fuer terrestrische Beobachtung wird der Vor-Faktor
 	 * temp. in EP bzw. EFSP gespeichert und spaeter mit Nabla verrechnet. Fuer GNSS ergibt sich eine Matrix, die mittels
 	 * Nabla zu einem Vektor bzw. Skalar wird. Daher erfolgt die Speicherung in Maps.
 	 * 
@@ -193,9 +254,14 @@ public class NetworkAdjustment implements Runnable {
 			else if (param.getParameterType() == ParameterType.POINT2D) {
 				idxPointGlobal2LocalInQxx.put(param.getColInJacobiMatrix(),     idxPointLocal2GlobalInQxx.size());
 				idxPointGlobal2LocalInQxx.put(param.getColInJacobiMatrix() + 1, idxPointLocal2GlobalInQxx.size() + 1);
-				
+
 				idxPointLocal2GlobalInQxx.add(param.getColInJacobiMatrix());
 				idxPointLocal2GlobalInQxx.add(param.getColInJacobiMatrix() + 1);
+			}
+			else if (param.getParameterType() == ParameterType.POINT2D_DYNAMIC) {
+				idxPointGlobal2LocalInQxx.put(param.getColInJacobiMatrix(), idxPointLocal2GlobalInQxx.size());
+
+				idxPointLocal2GlobalInQxx.add(param.getColInJacobiMatrix());
 			}
 			else if (param.getParameterType() == ParameterType.POINT3D) {
 				idxPointGlobal2LocalInQxx.put(param.getColInJacobiMatrix(),     idxPointLocal2GlobalInQxx.size());
@@ -351,27 +417,38 @@ public class NetworkAdjustment implements Runnable {
 					col = idxAddParamGlobal2LocalInQxx.get(col);
 					aAdd.set(d, col, observation.diffRotZ());
 				}
+
+				this.addChiosDynamicPartialsToLocalMatrix(observation, aAdd, d, idxAddParamGlobal2LocalInQxx);
 			}
-			
+
 			// Bestimme um Zusatzunbekannte reduzierten Anteil der Designmatrix A
 			aAdd.mult(QzzNzx, aRedu);
 			aRedu = aRedu.scale(-1.0);
-			
+			final Matrix aReduMatrix = aRedu;
+
 			for (int d=0; d<numOfObs; d++) {
 				Observation observation = observations.get(d);
-				
+				final int rowIndex = d;
+
 				int col = observation.getStartPoint().getColInJacobiMatrix();
 				int dim = observation.getStartPoint().getDimension();
 				
 				// Startpunkt
 				if (col >= 0 && idxPointGlobal2LocalInQxx.containsKey(col)) {
-					col = idxPointGlobal2LocalInQxx.get(col);
-					if (dim != 1) {
-						aRedu.add(d, col++, observation.diffXs());
-						aRedu.add(d, col++, observation.diffYs());
-					}
-					if (dim != 2) {
-						aRedu.add(d, col++, observation.diffZs());
+					Point startPoint = observation.getStartPoint();
+					if (!this.scatterChiosDynamicEndpointPartials(observation, startPoint, true, (c, value) -> {
+						Integer localColumn = idxPointGlobal2LocalInQxx.get(c);
+						if (localColumn != null)
+							aReduMatrix.add(rowIndex, localColumn, value);
+					})) {
+						col = idxPointGlobal2LocalInQxx.get(col);
+						if (dim != 1) {
+							aRedu.add(d, col++, observation.diffXs());
+							aRedu.add(d, col++, observation.diffYs());
+						}
+						if (dim != 2) {
+							aRedu.add(d, col++, observation.diffZs());
+						}
 					}
 				}
 
@@ -380,13 +457,20 @@ public class NetworkAdjustment implements Runnable {
 
 				// Zielpunkt
 				if (col >= 0 && idxPointGlobal2LocalInQxx.containsKey(col)) {
-					col = idxPointGlobal2LocalInQxx.get(col);
-					if (dim != 1) {
-						aRedu.add(d, col++, observation.diffXe());
-						aRedu.add(d, col++, observation.diffYe());
-					}
-					if (dim != 2) {
-						aRedu.add(d, col++, observation.diffZe());
+					Point endPoint = observation.getEndPoint();
+					if (!this.scatterChiosDynamicEndpointPartials(observation, endPoint, false, (c, value) -> {
+						Integer localColumn = idxPointGlobal2LocalInQxx.get(c);
+						if (localColumn != null)
+							aReduMatrix.add(rowIndex, localColumn, value);
+					})) {
+						col = idxPointGlobal2LocalInQxx.get(col);
+						if (dim != 1) {
+							aRedu.add(d, col++, observation.diffXe());
+							aRedu.add(d, col++, observation.diffYe());
+						}
+						if (dim != 2) {
+							aRedu.add(d, col++, observation.diffZe());
+						}
 					}
 				}
 			}
@@ -443,31 +527,43 @@ public class NetworkAdjustment implements Runnable {
 		
 		double aqxx = 0.0;
 		
-		int row = observation.getStartPoint().getColInJacobiMatrix();
-		int dim = observation.getStartPoint().getDimension();
-		
+		Point startPoint = observation.getStartPoint();
+		int row = startPoint.getColInJacobiMatrix();
+		int dim = startPoint.getDimension();
+
 		// Startpunkt
 		if (row >= 0) {
-			if (dim != 1) {
-				aqxx += observation.diffXs()*this.Qxx.get(row++, column);
-				aqxx += observation.diffYs()*this.Qxx.get(row++, column);
+			if (this.isChiosDynamicEndpoint(observation, startPoint)) {
+				aqxx += this.getChiosDynamicEndpointAQxxElement(observation, startPoint, true, column);
 			}
-			if (dim != 2) {
-				aqxx += observation.diffZs()*this.Qxx.get(row, column);
+			else {
+				if (dim != 1) {
+					aqxx += observation.diffXs()*this.Qxx.get(row++, column);
+					aqxx += observation.diffYs()*this.Qxx.get(row++, column);
+				}
+				if (dim != 2) {
+					aqxx += observation.diffZs()*this.Qxx.get(row, column);
+				}
 			}
 		}
-		
-		row = observation.getEndPoint().getColInJacobiMatrix();
-		dim = observation.getEndPoint().getDimension();
-		
+
+		Point endPoint = observation.getEndPoint();
+		row = endPoint.getColInJacobiMatrix();
+		dim = endPoint.getDimension();
+
 		// Zielpunkt
 		if (row >= 0) {
-			if (dim != 1) {
-				aqxx += observation.diffXe()*this.Qxx.get(row++, column);
-				aqxx += observation.diffYe()*this.Qxx.get(row++, column);
+			if (this.isChiosDynamicEndpoint(observation, endPoint)) {
+				aqxx += this.getChiosDynamicEndpointAQxxElement(observation, endPoint, false, column);
 			}
-			if (dim != 2) {
-				aqxx += observation.diffZe()*this.Qxx.get(row, column);
+			else {
+				if (dim != 1) {
+					aqxx += observation.diffXe()*this.Qxx.get(row++, column);
+					aqxx += observation.diffYe()*this.Qxx.get(row++, column);
+				}
+				if (dim != 2) {
+					aqxx += observation.diffZe()*this.Qxx.get(row, column);
+				}
 			}
 		}
 		
@@ -532,31 +628,43 @@ public class NetworkAdjustment implements Runnable {
 
 		double qll = 0;
 		
-		int col = observationTwo.getStartPoint().getColInJacobiMatrix();
-		int dim = observationTwo.getStartPoint().getDimension();
-		
+		Point startPoint = observationTwo.getStartPoint();
+		int col = startPoint.getColInJacobiMatrix();
+		int dim = startPoint.getDimension();
+
 		// Startpunkt
 		if (col >= 0) {
-			if (dim != 1) {
-				qll += observationTwo.diffXs()*this.getAQxxElement(observationOne, col++);
-				qll += observationTwo.diffYs()*this.getAQxxElement(observationOne, col++);
+			if (this.isChiosDynamicEndpoint(observationTwo, startPoint)) {
+				qll += this.getChiosDynamicEndpointQllElement(observationOne, observationTwo, startPoint, true);
 			}
-			if (dim != 2) {
-				qll += observationTwo.diffZs()*this.getAQxxElement(observationOne, col);
+			else {
+				if (dim != 1) {
+					qll += observationTwo.diffXs()*this.getAQxxElement(observationOne, col++);
+					qll += observationTwo.diffYs()*this.getAQxxElement(observationOne, col++);
+				}
+				if (dim != 2) {
+					qll += observationTwo.diffZs()*this.getAQxxElement(observationOne, col);
+				}
 			}
 		}
-		
-		col = observationTwo.getEndPoint().getColInJacobiMatrix();
-		dim = observationTwo.getEndPoint().getDimension();
-		
+
+		Point endPoint = observationTwo.getEndPoint();
+		col = endPoint.getColInJacobiMatrix();
+		dim = endPoint.getDimension();
+
 		// Endpunkt
 		if (col >= 0) {
-			if (dim != 1) {
-				qll += observationTwo.diffXe()*this.getAQxxElement(observationOne, col++);
-				qll += observationTwo.diffYe()*this.getAQxxElement(observationOne, col++);
+			if (this.isChiosDynamicEndpoint(observationTwo, endPoint)) {
+				qll += this.getChiosDynamicEndpointQllElement(observationOne, observationTwo, endPoint, false);
 			}
-			if (dim != 2) {
-				qll += observationTwo.diffZe()*this.getAQxxElement(observationOne, col);
+			else {
+				if (dim != 1) {
+					qll += observationTwo.diffXe()*this.getAQxxElement(observationOne, col++);
+					qll += observationTwo.diffYe()*this.getAQxxElement(observationOne, col++);
+				}
+				if (dim != 2) {
+					qll += observationTwo.diffZe()*this.getAQxxElement(observationOne, col);
+				}
 			}
 		}
 		
@@ -1062,35 +1170,46 @@ public class NetworkAdjustment implements Runnable {
 		
 		for (int row=0; row<dim; row++) {
 			Observation obs = observations.get(row);
+			final int rowIndex = row;
 			int colASp = startPoint.getColInJacobiMatrix();
 			int colAEp = endPoint.getColInJacobiMatrix();
-			
+
 			if (colASp >= 0) {
-				if (startPoint.getDimension() != 1) {
-					colums.add(colASp);
-					aRows.set(row, colASp++, obs.diffXs());
-					colums.add(colASp);
-					aRows.set(row, colASp++, obs.diffYs());
-				}
-			
-				if (startPoint.getDimension() != 2) {
-					colums.add(colASp);
-					aRows.set(row, colASp, obs.diffZs());
+				if (!this.scatterChiosDynamicEndpointPartials(obs, startPoint, true, (col, value) -> {
+					colums.add(col);
+					aRows.add(rowIndex, col, value);
+				})) {
+					if (startPoint.getDimension() != 1) {
+						colums.add(colASp);
+						aRows.set(row, colASp++, obs.diffXs());
+						colums.add(colASp);
+						aRows.set(row, colASp++, obs.diffYs());
+					}
+
+					if (startPoint.getDimension() != 2) {
+						colums.add(colASp);
+						aRows.set(row, colASp, obs.diffZs());
+					}
 				}
 			}
 			if (colAEp >= 0) {
-				if (endPoint.getDimension() != 1) {
-					colums.add(colAEp);
-					aRows.set(row, colAEp++, obs.diffXe());
-					colums.add(colAEp);
-					aRows.set(row, colAEp++, obs.diffYe());
+				if (!this.scatterChiosDynamicEndpointPartials(obs, endPoint, false, (col, value) -> {
+					colums.add(col);
+					aRows.add(rowIndex, col, value);
+				})) {
+					if (endPoint.getDimension() != 1) {
+						colums.add(colAEp);
+						aRows.set(row, colAEp++, obs.diffXe());
+						colums.add(colAEp);
+						aRows.set(row, colAEp++, obs.diffYe());
+					}
+
+					if (endPoint.getDimension() != 2) {
+						colums.add(colAEp);
+						aRows.set(row, colAEp, obs.diffZe());
+					}
 				}
-			
-				if (endPoint.getDimension() != 2) {
-					colums.add(colAEp);
-					aRows.set(row, colAEp, obs.diffZe());
-				}
-			}			
+			}
 			// mgl. Zusatzparameter
 			if (obs.getStartPoint().getVerticalDeflectionX().getColInJacobiMatrix() >= 0) {
 				colums.add(obs.getStartPoint().getVerticalDeflectionX().getColInJacobiMatrix());
@@ -1505,6 +1624,10 @@ public class NetworkAdjustment implements Runnable {
 								at = observationAT.diffZe();
 						}
 					}
+					else if (unknownParameterAT.getParameterType() == ParameterType.POINT2D_DYNAMIC ||
+							unknownParameterAT.getParameterType() == ParameterType.BEST_FIT_LINE_INTERCEPT) {
+						at = this.getChiosDynamicScatterCoefficient(observationAT, colAT);
+					}
 
 					else if (unknownParameterAT.getParameterType() == ParameterType.VERTICAL_DEFLECTION_X) {
 						VerticalDeflectionX deflection = (VerticalDeflectionX)unknownParameterAT;
@@ -1616,6 +1739,10 @@ public class NetworkAdjustment implements Runnable {
 									else if (ii==2)
 										a = observationA.diffZe();
 								}
+							}
+							else if (unknownParameterA.getParameterType() == ParameterType.POINT2D_DYNAMIC ||
+									unknownParameterA.getParameterType() == ParameterType.BEST_FIT_LINE_INTERCEPT) {
+								a = this.getChiosDynamicScatterCoefficient(observationA, colA);
 							}
 
 							else if (unknownParameterA.getParameterType() == ParameterType.VERTICAL_DEFLECTION_X) {
@@ -2785,7 +2912,11 @@ public class NetworkAdjustment implements Runnable {
 //				if (!updateCompleteModel && this.stochasticPoints.contains(point))
 //					continue;
 
-				if (dim != 1) {
+				if (point instanceof DynamicPoint2D) {
+					this.maxDx = Math.max(Math.abs(dX.get(col)), this.maxDx);
+					point.setY(point.getY() + dX.get(col));
+				}
+				else if (dim != 1) {
 					this.maxDx = Math.max(Math.abs(dX.get(col)), this.maxDx);
 					point.setX( point.getX() + dX.get(col++) );
 					this.maxDx = Math.max(Math.abs(dX.get(col)), this.maxDx);
@@ -2828,7 +2959,13 @@ public class NetworkAdjustment implements Runnable {
 				deflectionParameter.setValue( deflectionParameter.getValue() + dX.get(col) );
 			}
 		}
-		
+
+		for (int i=0; i<this.unknownParameters.size(); i++) {
+			UnknownParameter unknownParameter = this.unknownParameters.get(i);
+			if (unknownParameter instanceof DynamicPoint2D)
+				((DynamicPoint2D)unknownParameter).updateDerivedNorthing();
+		}
+
 		if (updateCompleteModel || this.estimationType == EstimationType.L1NORM) {
 			int totalNumberOfNegativeResiduals     = 0;
 			int totalNumberOfEffectiveObservations = 0;
@@ -5255,6 +5392,10 @@ public class NetworkAdjustment implements Runnable {
 							else if (i==2)
 								a = observationA.diffZe();
 						}
+					}
+					else if (unknownParameterA.getParameterType() == ParameterType.POINT2D_DYNAMIC ||
+							unknownParameterA.getParameterType() == ParameterType.BEST_FIT_LINE_INTERCEPT) {
+						a = this.getChiosDynamicScatterCoefficient(observationA, colA);
 					}
 					else if (unknownParameterA.getParameterType() == ParameterType.VERTICAL_DEFLECTION_X) {
 						VerticalDeflectionX deflection = (VerticalDeflectionX)unknownParameterA;
