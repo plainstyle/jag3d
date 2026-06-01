@@ -60,13 +60,23 @@ public final class ChiosStraightProjectSpec {
 		private final String alignmentName;
 		private final double malSlope;
 		private final double intercept;
+		private final double fixedPierNum;
+		private final double expansionGap;
 
 		public AlignmentParameters(String alignmentName, double malSlope, double intercept) {
+			this(alignmentName, malSlope, intercept, 0.0, 1.0);
+		}
+
+		public AlignmentParameters(String alignmentName, double malSlope, double intercept, double fixedPierNum, double expansionGap) {
 			if (alignmentName == null || alignmentName.trim().isEmpty())
 				throw new IllegalArgumentException("Alignment name must not be empty");
+			if (Math.abs(expansionGap) == 0.0)
+				throw new IllegalArgumentException("Expansion gap must not be zero");
 			this.alignmentName = alignmentName.trim();
 			this.malSlope = malSlope;
 			this.intercept = intercept;
+			this.fixedPierNum = fixedPierNum;
+			this.expansionGap = expansionGap;
 		}
 
 		public String getAlignmentName() {
@@ -81,8 +91,20 @@ public final class ChiosStraightProjectSpec {
 			return this.intercept;
 		}
 
+		public double getFixedPierNum() {
+			return this.fixedPierNum;
+		}
+
+		public double getExpansionGap() {
+			return this.expansionGap;
+		}
+
 		public double getNorthing(double easting) {
 			return this.malSlope * easting + this.intercept;
+		}
+
+		public double getMovementFactor(ChiosDynamicPointId id) {
+			return id.getCaseSign() * (id.getNum() - this.fixedPierNum) / this.expansionGap;
 		}
 	}
 
@@ -114,7 +136,6 @@ public final class ChiosStraightProjectSpec {
 			int result = 17;
 			result = 31 * result + this.alignmentName.hashCode();
 			result = 31 * result + this.moduleNumber;
-			result = 31 * result + this.side;
 			return result;
 		}
 
@@ -126,7 +147,6 @@ public final class ChiosStraightProjectSpec {
 				return false;
 			DynamicGroupKey other = (DynamicGroupKey)obj;
 			return this.moduleNumber == other.moduleNumber &&
-					this.side == other.side &&
 					this.alignmentName.equals(other.alignmentName);
 		}
 	}
@@ -135,11 +155,13 @@ public final class ChiosStraightProjectSpec {
 		private final Point point;
 		private final ChiosDynamicPointId id;
 		private final AlignmentParameters alignmentParameters;
+		private final double movementFactor;
 
 		DynamicPointSpec(Point point, ChiosDynamicPointId id, AlignmentParameters alignmentParameters) {
 			this.point = point;
 			this.id = id;
 			this.alignmentParameters = alignmentParameters;
+			this.movementFactor = alignmentParameters.getMovementFactor(id);
 		}
 
 		public Point getPoint() {
@@ -152,6 +174,14 @@ public final class ChiosStraightProjectSpec {
 
 		public AlignmentParameters getAlignmentParameters() {
 			return this.alignmentParameters;
+		}
+
+		public double getMovementFactor() {
+			return this.movementFactor;
+		}
+
+		public double getDynamicConstant() {
+			return this.movementFactor;
 		}
 
 		public DynamicGroupKey getGroupKey() {

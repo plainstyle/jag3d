@@ -7,7 +7,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class ChiosDynamicPointId {
-	private static final Pattern ID_PATTERN = Pattern.compile("^([A-Za-z0-9_-]+)\\((\\d+),([NS]),([+-]?\\d+(?:\\.\\d+)?)\\)$");
+	private static final Pattern EXPLICIT_PATTERN = Pattern.compile("^([A-Za-z0-9_-]+)\\((\\d+),([NS]),([+-]?\\d+(?:\\.\\d+)?)\\)$");
+	private static final Pattern COMPACT_PATTERN = Pattern.compile("^([A-Za-z0-9_-]*\\d+)([NS])\\(([+-]?\\d+(?:\\.\\d+)?)\\)$");
+	private static final Pattern TRAILING_MODULE_PATTERN = Pattern.compile(".*?(\\d+)$");
 
 	private final String alignmentName;
 	private final int moduleNumber;
@@ -25,23 +27,49 @@ public final class ChiosDynamicPointId {
 		if (value == null)
 			throw new IllegalArgumentException("CHIOS dynamic point id must not be null");
 
-		Matcher matcher = ID_PATTERN.matcher(value);
-		if (!matcher.matches())
-			throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + value);
+		Matcher matcher = EXPLICIT_PATTERN.matcher(value);
+		if (matcher.matches()) {
+			String alignmentName = matcher.group(1);
+			int moduleNumber = Integer.parseInt(matcher.group(2));
+			char side = matcher.group(3).charAt(0);
+			double num = Double.parseDouble(matcher.group(4));
 
-		String alignmentName = matcher.group(1);
-		int moduleNumber = Integer.parseInt(matcher.group(2));
-		char side = matcher.group(3).charAt(0);
-		double num = Double.parseDouble(matcher.group(4));
+			if (!Double.isFinite(num))
+				throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + value);
 
-		if (!Double.isFinite(num))
-			throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + value);
+			return new ChiosDynamicPointId(alignmentName, moduleNumber, side, num);
+		}
 
-		return new ChiosDynamicPointId(alignmentName, moduleNumber, side, num);
+		matcher = COMPACT_PATTERN.matcher(value);
+		if (matcher.matches()) {
+			String alignmentName = matcher.group(1);
+			Matcher moduleMatcher = TRAILING_MODULE_PATTERN.matcher(alignmentName);
+			if (!moduleMatcher.matches())
+				throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + value);
+
+			int moduleNumber = Integer.parseInt(moduleMatcher.group(1));
+			char side = matcher.group(2).charAt(0);
+			double num = Double.parseDouble(matcher.group(3));
+
+			if (!Double.isFinite(num))
+				throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + value);
+
+			return new ChiosDynamicPointId(alignmentName, moduleNumber, side, num);
+		}
+
+		throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + value);
 	}
 
 	public static boolean isValid(String value) {
-		return value != null && ID_PATTERN.matcher(value).matches();
+		if (value == null)
+			return false;
+		try {
+			parse(value);
+			return true;
+		}
+		catch (IllegalArgumentException e) {
+			return false;
+		}
 	}
 
 	public String getAlignmentName() {
