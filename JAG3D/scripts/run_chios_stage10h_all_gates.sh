@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # CHIOS Stage 10H - compile CHIOS/GUI gates, validate command binding, and
-# print the manual production GUI launch path.
+# print the manual production GUI launch/configuration paths.
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -10,6 +10,7 @@ CLASS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/chios-stage10h-classes.XXXXXX")
 JAVAFX_LIB=${JAVAFX_LIB:-/usr/share/openjfx/lib}
 GUI_LAUNCH_SCRIPT="$ROOT_DIR/JAG3D/scripts/run_chios_stage10h_jag3d_gui.sh"
 MANUAL_VALIDATION_SCRIPT="$ROOT_DIR/JAG3D/scripts/chios_stage10h_manual_gui_validation.sh"
+VPW300_CONFIG_FILE="$ROOT_DIR/JAG3D/resources/org/applied_geodesy/adjustment/network/chios/VPW300_chios_config.chios"
 
 cleanup() { rm -rf "$CLASS_DIR"; }
 trap cleanup EXIT
@@ -48,6 +49,7 @@ javac \
     JAG3D/src/${CHIOS_PKG}/ChiosProjectConfigurationPersistenceService.java \
     JAG3D/src/${CHIOS_PKG}/ChiosProjectConfigurationWorkflowTest.java \
     JAG3D/src/${CHIOS_PKG}/ChiosGuiConfigurationLoadingTest.java \
+    JAG3D/src/${CHIOS_PKG}/ChiosVPW300ConfigurationResourceTest.java \
     JAG3D/src/${CHIOS_PKG}/ChiosGuiCommandBindingAndLaunchTest.java \
     JAG3D/src/org/applied_geodesy/jag3d/JAG3DApp.java \
     JAG3D/src/org/applied_geodesy/jag3d/ui/chios/ChiosResultDisplayPane.java \
@@ -82,6 +84,7 @@ GATES=(
     "ChiosGuiLaunchSmokeTest"
     "ChiosProjectConfigurationWorkflowTest"
     "ChiosGuiConfigurationLoadingTest"
+    "ChiosVPW300ConfigurationResourceTest"
     "ChiosGuiCommandBindingAndLaunchTest"
 )
 
@@ -129,6 +132,17 @@ echo "  PASS: production GUI source does not call defaultVPW300Alignment()"
 echo ""
 echo "  Grep evidence (defaultVPW300Alignment occurrences in controller):"
 printf "%s\n" "$DEFAULT_HITS"
+
+echo ""
+echo "========================================="
+echo "  VPW300 CHIOS CONFIGURATION RESOURCE"
+echo "========================================="
+if [ ! -f "$VPW300_CONFIG_FILE" ]; then
+    echo "  FAIL: missing $VPW300_CONFIG_FILE"
+    exit 1
+fi
+echo "  Load this CHIOS configuration in the GUI:"
+echo "  $VPW300_CONFIG_FILE"
 
 echo ""
 echo "========================================="

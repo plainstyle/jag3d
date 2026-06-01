@@ -5,20 +5,12 @@ set -eu
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
 LAUNCH_SCRIPT="$ROOT_DIR/JAG3D/scripts/run_chios_stage10h_jag3d_gui.sh"
-SAMPLE_CONFIG="${TMPDIR:-/tmp}/chios-stage10h-vpw300-config.chios"
+CONFIG_FILE="$ROOT_DIR/JAG3D/resources/org/applied_geodesy/adjustment/network/chios/VPW300_chios_config.chios"
 
-cat > "$SAMPLE_CONFIG" <<'EOF'
-CHIOS_PROJECT_CONFIG_V1
-alignments=1
-ALIGNMENT
-name=VPW300
-malSlope=-1.5326389678759692
-intercept=703835.6769979534
-fixedPierNum=0.0
-expansionGap=1.0
-END_ALIGNMENT
-END_CHIOS_PROJECT_CONFIG
-EOF
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "Missing persisted VPW300 CHIOS configuration: $CONFIG_FILE" >&2
+    exit 1
+fi
 
 cat <<EOF
 CHIOS Stage 10H manual GUI validation
@@ -26,8 +18,8 @@ CHIOS Stage 10H manual GUI validation
 Launch command:
   $LAUNCH_SCRIPT
 
-Sample explicit CHIOS configuration written to:
-  $SAMPLE_CONFIG
+Persisted VPW300 CHIOS configuration to load:
+  $CONFIG_FILE
 
 Operator steps:
   1. Start JAG3D with the launch command above.
@@ -38,7 +30,7 @@ Operator steps:
      - ordinary non-CHIOS direction and distance observations.
   4. In the menu bar, choose Analysis > Load CHIOS configuration.
   5. Select this file:
-     $SAMPLE_CONFIG
+     $CONFIG_FILE
   6. Expected result: an information dialog says the CHIOS project configuration loaded and lists alignment VPW300.
   7. In the menu bar, choose Analysis > CHIOS preview.
   8. Expected result: preview succeeds, the CHIOS result table is populated, and no raw point coordinates have changed yet.
