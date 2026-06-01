@@ -257,14 +257,16 @@ public class UIMenuBuilder {
 		MenuItem congruentPointItem = createMenuItem(i18n.getString("UIMenuBuilder.menu.analysis.congruentpoint.label", "Congr_uent points"), true, MenuItemType.CONGRUENT_POINT, new KeyCodeCombination(KeyCode.P, KeyCombination.SHORTCUT_DOWN), this.menuEventHandler, true);
 		MenuItem rowHighlightItem   = createMenuItem(i18n.getString("UIMenuBuilder.menu.analysis.highlight.label", "Ro_w highlighting"), true, MenuItemType.HIGHLIGHT_TABLE_ROWS, new KeyCodeCombination(KeyCode.H, KeyCombination.SHORTCUT_DOWN), this.menuEventHandler, true);
 		MenuItem analysisChartsItem   = createMenuItem(i18n.getString("UIMenuBuilder.menu.analysis.chart.label", "Analysis charts"), true, MenuItemType.ANALYSIS_CHARTS, new KeyCodeCombination(KeyCode.Y, KeyCombination.SHORTCUT_DOWN), this.menuEventHandler, true);
+		MenuItem chiosLoadConfigurationItem = createMenuItem(i18n.getString("UIMenuBuilder.menu.analysis.chios.config.load.label", "Load CHIOS configuration"), true, MenuItemType.CHIOS_LOAD_CONFIGURATION, null, this.menuEventHandler, true);
 		MenuItem chiosPreviewItem   = createMenuItem(i18n.getString("UIMenuBuilder.menu.analysis.chios.preview.label", "CHIOS preview"), true, MenuItemType.CHIOS_PREVIEW, null, this.menuEventHandler, true);
 		MenuItem chiosWriteBackItem = createMenuItem(i18n.getString("UIMenuBuilder.menu.analysis.chios.writeback.label", "CHIOS writeback"), true, MenuItemType.CHIOS_WRITE_BACK, null, this.menuEventHandler, true);
-				
+
 		parentMenu.getItems().addAll(
 				congruentPointItem,
 				rowHighlightItem,
 				analysisChartsItem,
 				new SeparatorMenuItem(),
+				chiosLoadConfigurationItem,
 				chiosPreviewItem,
 				chiosWriteBackItem
 				);

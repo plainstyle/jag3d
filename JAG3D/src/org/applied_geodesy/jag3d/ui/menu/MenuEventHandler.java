@@ -128,6 +128,10 @@ public class MenuEventHandler implements EventHandler<ActionEvent> {
 			CongruentPointDialog.showAndWait();
 			break;
 
+		case CHIOS_LOAD_CONFIGURATION:
+			ChiosGuiWorkflowController.getInstance().loadConfigurationFromFileChooser();
+			break;
+
 		case CHIOS_PREVIEW:
 			ChiosGuiWorkflowController.getInstance().runPreviewFromCurrentProject();
 			break;

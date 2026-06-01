@@ -1,22 +1,31 @@
 /***********************************************************************
- * CHIOS Stage 10F: JAG3D GUI workflow controller.
+ * CHIOS Stage 10G: JAG3D GUI workflow controller.
  *
- * Stage 10F removes the implicit VPW300 production fallback from
- * runPreviewFromCurrentProject(). The controller now requires an
- * explicit ChiosProjectConfiguration before preview can run.
- * defaultVPW300Alignment() is retained as a static fixture helper
- * for test and demo code only; it is not called from any production path.
+ * The controller requires an explicit ChiosProjectConfiguration before
+ * preview or GUI writeback can run. Stage 10G adds a GUI path for
+ * loading that configuration from a project configuration file.
+ * defaultVPW300Alignment() is retained as a static fixture helper for
+ * test and demo code only; it is not called from any production path.
  ***********************************************************************/
 package org.applied_geodesy.jag3d.ui.chios;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import org.applied_geodesy.adjustment.network.NetworkAdjustment;
 import org.applied_geodesy.adjustment.network.chios.ChiosGuiResultTableModel;
 import org.applied_geodesy.adjustment.network.chios.ChiosGuiWorkflowService;
 import org.applied_geodesy.adjustment.network.chios.ChiosProjectConfiguration;
+import org.applied_geodesy.adjustment.network.chios.ChiosProjectConfigurationPersistenceService;
 import org.applied_geodesy.adjustment.network.chios.ChiosReadWriteAdapterWorkflowService;
 import org.applied_geodesy.adjustment.network.chios.ChiosStraightProjectFactory;
 import org.applied_geodesy.adjustment.network.chios.ChiosStraightProjectSpec;
@@ -25,15 +34,19 @@ import org.applied_geodesy.jag3d.sql.SQLManager;
 import org.applied_geodesy.jag3d.ui.i18n.I18N;
 import org.applied_geodesy.jag3d.ui.resultpane.UIGlobalResultPaneBuilder;
 import org.applied_geodesy.ui.dialog.OptionDialog;
+import org.applied_geodesy.ui.io.DefaultFileChooser;
 
 import javafx.scene.control.ButtonType;
+import javafx.stage.FileChooser.ExtensionFilter;
 
 public final class ChiosGuiWorkflowController {
 	private static final ChiosGuiWorkflowController INSTANCE = new ChiosGuiWorkflowController();
+	private static final String NO_CONFIGURATION_STATUS = "No CHIOS project configuration loaded.";
 
 	private final ChiosGuiWorkflowService workflowService = new ChiosGuiWorkflowService();
 	private final I18N i18n = I18N.getInstance();
 	private ChiosProjectConfiguration currentConfiguration = null;
+	private String configurationStatusText = NO_CONFIGURATION_STATUS;
 
 	public static ChiosGuiWorkflowController getInstance() {
 		return INSTANCE;
@@ -41,10 +54,64 @@ public final class ChiosGuiWorkflowController {
 
 	public void setConfiguration(ChiosProjectConfiguration configuration) {
 		this.currentConfiguration = configuration;
+		this.configurationStatusText = configuration == null ?
+				NO_CONFIGURATION_STATUS :
+				this.formatLoadedConfigurationStatus(configuration);
 	}
 
 	public ChiosProjectConfiguration getConfiguration() {
 		return this.currentConfiguration;
+	}
+
+	public String getConfigurationStatusText() {
+		return this.configurationStatusText;
+	}
+
+	public List<String> getConfigurationAlignmentNames() {
+		if (this.currentConfiguration == null)
+			return Collections.emptyList();
+		return Collections.unmodifiableList(this.alignmentNames(this.currentConfiguration));
+	}
+
+	public ChiosProjectConfiguration loadConfiguration(Path path) throws IOException {
+		if (path == null)
+			throw new IllegalArgumentException("CHIOS project configuration path must not be null");
+
+		String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+		ChiosProjectConfiguration configuration =
+				ChiosProjectConfigurationPersistenceService.deserialise(text);
+		this.setConfiguration(configuration);
+		return configuration;
+	}
+
+	public void loadConfigurationFromFileChooser() {
+		File selectedFile = DefaultFileChooser.showOpenDialog(
+				null,
+				this.i18n.getString("ChiosGuiWorkflowController.filechooser.config.title", "Load CHIOS project configuration"),
+				null,
+				new ExtensionFilter(
+						this.i18n.getString("ChiosGuiWorkflowController.extension.config", "CHIOS project configuration"),
+						"*.chios", "*.cfg", "*.txt"),
+				new ExtensionFilter(
+						this.i18n.getString("ChiosGuiWorkflowController.extension.all", "All files"),
+						"*.*"));
+		if (selectedFile == null)
+			return;
+
+		try {
+			this.loadConfiguration(selectedFile.toPath());
+			OptionDialog.showInformationDialog(
+					this.i18n.getString("ChiosGuiWorkflowController.message.config.loaded.title", "CHIOS configuration"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.config.loaded.header", "CHIOS configuration loaded"),
+					this.getConfigurationStatusText());
+		}
+		catch (Exception e) {
+			OptionDialog.showThrowableDialog(
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.title", "CHIOS configuration failed"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.header", "CHIOS configuration could not be loaded"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.message", "The current CHIOS configuration was not changed."),
+					e);
+		}
 	}
 
 	public ChiosReadWriteAdapterWorkflowService.Result preview(
@@ -81,6 +148,14 @@ public final class ChiosGuiWorkflowController {
 		return this.preview(rawNetwork, configuration.getAlignments(), displayResult);
 	}
 
+	public ChiosReadWriteAdapterWorkflowService.Result previewWithLoadedConfiguration(
+			NetworkAdjustment rawNetwork,
+			boolean displayResult) {
+		if (this.currentConfiguration == null)
+			throw new IllegalStateException("Load a CHIOS project configuration before running CHIOS preview");
+		return this.previewWithConfiguration(rawNetwork, this.currentConfiguration, displayResult);
+	}
+
 	public void runPreviewFromCurrentProject() {
 		try {
 			SQLAdjustmentManager adjustmentManager = SQLManager.getInstance().getAdjustmentManager();
@@ -101,7 +176,7 @@ public final class ChiosGuiWorkflowController {
 			}
 
 			NetworkAdjustment rawNetwork = adjustmentManager.getNetworkAdjustment();
-			this.preview(rawNetwork, this.currentConfiguration.getAlignments(), true);
+			this.previewWithLoadedConfiguration(rawNetwork, true);
 
 			OptionDialog.showInformationDialog(
 					this.i18n.getString("ChiosGuiWorkflowController.message.preview.title", "CHIOS preview"),
@@ -118,6 +193,14 @@ public final class ChiosGuiWorkflowController {
 	}
 
 	public void confirmAndWriteBackPendingResult() {
+		if (this.currentConfiguration == null) {
+			OptionDialog.showWarningDialog(
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.title", "CHIOS workflow"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.header", "No CHIOS configuration"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.writeback.message", "Load a CHIOS project configuration before running CHIOS writeback."));
+			return;
+		}
+
 		if (!this.workflowService.hasPendingWriteBack()) {
 			OptionDialog.showWarningDialog(
 					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.title", "CHIOS writeback"),
@@ -135,7 +218,7 @@ public final class ChiosGuiWorkflowController {
 			return;
 
 		try {
-			this.writeBackPendingResult();
+			this.writeBackPendingResultWithLoadedConfiguration();
 			OptionDialog.showInformationDialog(
 					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.title", "CHIOS writeback"),
 					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.header", "CHIOS writeback finished"),
@@ -154,8 +237,38 @@ public final class ChiosGuiWorkflowController {
 		this.workflowService.writeBackPendingResult();
 	}
 
+	public void writeBackPendingResultWithLoadedConfiguration() {
+		if (this.currentConfiguration == null)
+			throw new IllegalStateException("Load a CHIOS project configuration before running CHIOS writeback");
+		this.writeBackPendingResult();
+	}
+
 	public ChiosGuiResultTableModel getResultModel() {
 		return this.workflowService.getResultModel();
+	}
+
+	private String formatLoadedConfigurationStatus(ChiosProjectConfiguration configuration) {
+		return String.format(
+				this.i18n.getString("ChiosGuiWorkflowController.message.config.status.loaded", "Loaded CHIOS project configuration with alignment(s): %s"),
+				this.joinAlignmentNames(configuration));
+	}
+
+	private String joinAlignmentNames(ChiosProjectConfiguration configuration) {
+		List<String> names = this.alignmentNames(configuration);
+		StringBuilder sb = new StringBuilder();
+		for (String name : names) {
+			if (sb.length() > 0)
+				sb.append(", ");
+			sb.append(name);
+		}
+		return sb.toString();
+	}
+
+	private List<String> alignmentNames(ChiosProjectConfiguration configuration) {
+		List<String> names = new ArrayList<String>();
+		for (ChiosStraightProjectSpec.AlignmentParameters alignment : configuration.getAlignments())
+			names.add(alignment.getAlignmentName());
+		return names;
 	}
 
 	/** Fixture helper for test and demo code. Not called from any production path. */
