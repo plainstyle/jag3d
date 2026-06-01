@@ -1,9 +1,10 @@
 /***********************************************************************
- * CHIOS Stage 10G: JAG3D GUI workflow controller.
+ * CHIOS Stage 10H: JAG3D GUI workflow controller.
  *
  * The controller requires an explicit ChiosProjectConfiguration before
- * preview or GUI writeback can run. Stage 10G adds a GUI path for
- * loading that configuration from a project configuration file.
+ * preview or GUI writeback can run. The GUI path loads that configuration
+ * from a project configuration file and keeps writeback behind a
+ * successful preview plus user confirmation.
  * defaultVPW300Alignment() is retained as a static fixture helper for
  * test and demo code only; it is not called from any production path.
  ***********************************************************************/
@@ -241,6 +242,10 @@ public final class ChiosGuiWorkflowController {
 		if (this.currentConfiguration == null)
 			throw new IllegalStateException("Load a CHIOS project configuration before running CHIOS writeback");
 		this.writeBackPendingResult();
+	}
+
+	public boolean hasPendingWriteBack() {
+		return this.workflowService.hasPendingWriteBack();
 	}
 
 	public ChiosGuiResultTableModel getResultModel() {
