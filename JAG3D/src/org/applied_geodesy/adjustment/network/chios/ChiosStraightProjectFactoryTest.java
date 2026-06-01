@@ -68,6 +68,10 @@ public class ChiosStraightProjectFactoryTest {
 		checkStableEnd(project.getDynamicToStableDistance(), a, s2);
 
 		System.out.println("\n=== Production Jacobian rows: dynamic-to-dynamic ===");
+		checkDynamicStartE(project.getDynamicToDynamicDirection(), a, d1);
+		checkDynamicEndE(project.getDynamicToDynamicDirection(), a, d2);
+		checkEntry("D->D direction bHat additive sum", a, project.getDynamicToDynamicDirection().getRowInJacobiMatrix(), intercept.getColInJacobiMatrix(),
+				project.getDynamicToDynamicDirection().diffXs() + project.getDynamicToDynamicDirection().diffXe());
 		checkDynamicStartE(project.getDynamicToDynamicDistance(), a, d1);
 		checkDynamicEndE(project.getDynamicToDynamicDistance(), a, d2);
 		checkEntry("D->D distance bHat additive sum", a, project.getDynamicToDynamicDistance().getRowInJacobiMatrix(), intercept.getColInJacobiMatrix(),
