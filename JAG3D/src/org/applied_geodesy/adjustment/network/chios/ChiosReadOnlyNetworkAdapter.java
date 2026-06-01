@@ -59,6 +59,9 @@ public final class ChiosReadOnlyNetworkAdapter {
 				}
 				group.add(dynamicPoint);
 			}
+			else if (isKnownMalformedChiosId(point.getName())) {
+				throw new IllegalArgumentException("Malformed CHIOS dynamic point id: " + point.getName());
+			}
 			else {
 				stablePoints.add(point);
 			}
@@ -76,6 +79,25 @@ public final class ChiosReadOnlyNetworkAdapter {
 				dynamicGroups,
 				readObservations(network),
 				this.alignmentParameters);
+	}
+
+	private boolean isKnownMalformedChiosId(String value) {
+		if (value == null)
+			return false;
+
+		for (String alignmentName : this.alignmentParameters.keySet()) {
+			if (value.startsWith(alignmentName + "("))
+				return true;
+
+			if (value.startsWith(alignmentName)) {
+				int suffixStart = alignmentName.length();
+				if (suffixStart + 1 < value.length() &&
+						Character.isLetter(value.charAt(suffixStart)) &&
+						value.charAt(suffixStart + 1) == '(')
+					return true;
+			}
+		}
+		return false;
 	}
 
 	@SuppressWarnings("unchecked")
