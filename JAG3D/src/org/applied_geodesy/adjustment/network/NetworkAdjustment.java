@@ -48,6 +48,7 @@ import org.applied_geodesy.adjustment.network.congruence.strain.Equation;
 import org.applied_geodesy.adjustment.network.congruence.strain.RestrictionType;
 import org.applied_geodesy.adjustment.network.congruence.strain.StrainAnalysisEquations;
 import org.applied_geodesy.adjustment.network.congruence.strain.parameter.StrainParameter;
+import org.applied_geodesy.adjustment.network.chios.ChiosChainageObservation;
 import org.applied_geodesy.adjustment.network.chios.DynamicScatter;
 import org.applied_geodesy.adjustment.network.observation.ComponentType;
 import org.applied_geodesy.adjustment.network.observation.DeltaZ;
@@ -165,7 +166,9 @@ public class NetworkAdjustment implements Runnable {
 	private AdjustmentResultWritable adjustmentResultWriter = null;
 
 	private boolean isChiosDynamicScatterObservation(Observation observation) {
-		return observation instanceof Direction || observation instanceof HorizontalDistance;
+		return observation instanceof Direction
+			|| observation instanceof HorizontalDistance
+			|| observation instanceof ChiosChainageObservation;
 	}
 
 	private boolean isChiosDynamicEndpoint(Observation observation, Point point) {

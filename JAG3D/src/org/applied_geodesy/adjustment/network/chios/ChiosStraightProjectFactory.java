@@ -41,6 +41,101 @@ public final class ChiosStraightProjectFactory {
 	private ChiosStraightProjectFactory() {
 	}
 
+	/**
+	 * Builds the standard VPW300 project and adds one chainage observation
+	 * between dynamic589 and dynamic612 using the exact truth geometry, so
+	 * the initial residual is zero and the adjustment converges immediately.
+	 */
+	public static ProjectWithChainage createVPW300ProjectWithChainage() {
+		NetworkAdjustment network = new NetworkAdjustment();
+		Point2D stableA = stablePoint("VPW300-A", VPW300_EA, VPW300_NA);
+		Point2D stableB = stablePoint("VPW300-B", VPW300_EB, VPW300_NB);
+
+		BestFitLineIntercept intercept = new BestFitLineIntercept("VPW300", VPW300_M_AL, VPW300_B_HAT);
+		DynamicPoint2D dynamic589 = dynamicPoint("VPW300(4,N,589)", 266198.000, intercept, 589.0);
+		DynamicPoint2D dynamic612 = dynamicPoint("VPW300(4,N,612)", 266030.000, intercept, 612.0);
+
+		DirectionGroup dirGroup = new DirectionGroup(1);
+		HorizontalDistanceGroup distGroup = new HorizontalDistanceGroup(2);
+
+		Direction stableToStableDirection = observedDirection(dirGroup, 1, stableA, stableB);
+		HorizontalDistance stableToStableDistance = observedDistance(distGroup, 2, stableA, stableB);
+		Direction stableToDynamicDirection = observedDirection(dirGroup, 3, stableA, dynamic589);
+		HorizontalDistance stableToDynamicDistance = observedDistance(distGroup, 4, stableA, dynamic589);
+		Direction dynamicToStableDirection = observedDirection(dirGroup, 5, dynamic589, stableB);
+		HorizontalDistance dynamicToStableDistance = observedDistance(distGroup, 6, dynamic589, stableB);
+		Direction dynamicToDynamicDirection = observedDirection(dirGroup, 7, dynamic589, dynamic612);
+		HorizontalDistance dynamicToDynamicDistance = observedDistance(distGroup, 8, dynamic589, dynamic612);
+
+		// Chainage observation: truth geometry → zero initial residual.
+		// The chainage obs must belong to some ObservationGroup so that
+		// NetworkAdjustment.getCorrectionVector() does not encounter a null group.
+		// A fresh HorizontalDistanceGroup with no Scale/ZeroPointOffset is used
+		// so numberOfAdditionalUnknownParameter() == 0.
+		double observedDelta = dynamic612.getNum() - dynamic589.getNum();
+		double movement = +1.0 * Math.hypot(1.0, VPW300_M_AL) * (dynamic612.getY() - dynamic589.getY());
+		double deltaPerMillimeter = movement / observedDelta;
+		ChiosChainageObservationGroup chainageGroup = new ChiosChainageObservationGroup(9);
+		ChiosChainageObservation chainageObs = new ChiosChainageObservation(
+				9, dynamic589, dynamic612, observedDelta, deltaPerMillimeter, +1, 0.005);
+		chainageGroup.add(chainageObs);
+		chainageObs.setValueApriori(chainageObs.getValueAposteriori());
+
+		link(intercept,
+				stableToDynamicDirection,
+				stableToDynamicDistance,
+				dynamicToStableDirection,
+				dynamicToStableDistance,
+				dynamicToDynamicDirection,
+				dynamicToDynamicDistance);
+
+		addReferencePoint(network, stableA);
+		addReferencePoint(network, stableB);
+		addNewPoint(network, dynamic589);
+		addNewPoint(network, dynamic612);
+		if (!network.addAdditionalUnknownParameter(intercept))
+			throw new IllegalStateException("BestFitLineIntercept was not accepted");
+
+		List<Point2D> stablePoints = new ArrayList<Point2D>();
+		stablePoints.add(stableA);
+		stablePoints.add(stableB);
+
+		List<DynamicPoint2D> dynamicPoints = new ArrayList<DynamicPoint2D>();
+		dynamicPoints.add(dynamic589);
+		dynamicPoints.add(dynamic612);
+
+		List<BestFitLineIntercept> intercepts = new ArrayList<BestFitLineIntercept>();
+		intercepts.add(intercept);
+
+		List<Observation> observations = new ArrayList<Observation>();
+		observations.add(stableToStableDirection);
+		observations.add(stableToStableDistance);
+		observations.add(stableToDynamicDirection);
+		observations.add(stableToDynamicDistance);
+		observations.add(dynamicToStableDirection);
+		observations.add(dynamicToStableDistance);
+		observations.add(dynamicToDynamicDirection);
+		observations.add(dynamicToDynamicDistance);
+		observations.add(chainageObs);
+
+		Project project = new Project(
+				network,
+				stablePoints,
+				dynamicPoints,
+				intercepts,
+				observations,
+				stableToStableDirection,
+				stableToStableDistance,
+				stableToDynamicDirection,
+				stableToDynamicDistance,
+				dynamicToStableDirection,
+				dynamicToStableDistance,
+				dynamicToDynamicDirection,
+				dynamicToDynamicDistance);
+
+		return new ProjectWithChainage(project, chainageObs);
+	}
+
 	public static Project createVPW300Project() {
 		NetworkAdjustment network = new NetworkAdjustment();
 		Point2D stableA = stablePoint("VPW300-A", VPW300_EA, VPW300_NA);
@@ -405,6 +500,25 @@ public final class ChiosStraightProjectFactory {
 
 		public HorizontalDistance getDynamicToDynamicDistance() {
 			return this.dynamicToDynamicDistance;
+		}
+	}
+
+	/** A standard Project bundled with the chainage observation it contains. */
+	public static final class ProjectWithChainage {
+		private final Project project;
+		private final ChiosChainageObservation chainageObservation;
+
+		private ProjectWithChainage(Project project, ChiosChainageObservation chainageObservation) {
+			this.project = project;
+			this.chainageObservation = chainageObservation;
+		}
+
+		public Project getProject() {
+			return this.project;
+		}
+
+		public ChiosChainageObservation getChainageObservation() {
+			return this.chainageObservation;
 		}
 	}
 }
