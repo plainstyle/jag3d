@@ -36,6 +36,24 @@ public final class ChiosReadWriteAdapterWorkflowService {
 	public static Result execute(
 			NetworkAdjustment rawNetwork,
 			Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters) {
+		Result result = preview(rawNetwork, alignmentParameters);
+		writeBack(result);
+		return result;
+	}
+
+	public static Result preview(
+			NetworkAdjustment rawNetwork,
+			ChiosStraightProjectSpec.AlignmentParameters... alignmentParameters) {
+		List<ChiosStraightProjectSpec.AlignmentParameters> alignments =
+				new ArrayList<ChiosStraightProjectSpec.AlignmentParameters>();
+		for (ChiosStraightProjectSpec.AlignmentParameters alignment : alignmentParameters)
+			alignments.add(alignment);
+		return preview(rawNetwork, alignments);
+	}
+
+	public static Result preview(
+			NetworkAdjustment rawNetwork,
+			Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters) {
 		if (rawNetwork == null)
 			throw new IllegalArgumentException("Raw NetworkAdjustment must not be null");
 		if (alignmentParameters == null)
@@ -56,12 +74,23 @@ public final class ChiosReadWriteAdapterWorkflowService {
 
 		String persistedSidecar = ChiosResultPersistenceService.serialise(result);
 
+		return new Result(spec, project, state, result, persistedSidecar);
+	}
+
+	public static void writeBack(Result result) {
+		if (result == null)
+			throw new IllegalArgumentException("CHIOS workflow result must not be null");
+		if (result.getSpec() == null || result.getAdjustmentResult() == null)
+			throw new IllegalArgumentException("CHIOS workflow result is incomplete");
+		if (!result.getAdjustmentResult().isConverged())
+			throw new IllegalStateException("CHIOS adjustment result is not converged");
+
 		// Snapshot dynamic point coordinates before mutation so that any unexpected
 		// RuntimeException in the writeback loop can roll the raw network back to its
 		// pre-call state.  setX0/setY0 are trivially infallible (simple array writes),
 		// so the catch path is defensive rather than routinely triggered.
-		Map<Point, double[]> coordSnapshot = snapshotDynamicCoords(spec);
-		List<WriteBack> writeBacks = createWriteBacks(spec, result);
+		Map<Point, double[]> coordSnapshot = snapshotDynamicCoords(result.getSpec());
+		List<WriteBack> writeBacks = createWriteBacks(result.getSpec(), result.getAdjustmentResult());
 		try {
 			for (WriteBack writeBack : writeBacks)
 				writeBack.apply();
@@ -69,8 +98,6 @@ public final class ChiosReadWriteAdapterWorkflowService {
 			rollback(coordSnapshot);
 			throw e;
 		}
-
-		return new Result(spec, project, state, result, persistedSidecar);
 	}
 
 	private static Map<Point, double[]> snapshotDynamicCoords(ChiosStraightProjectSpec spec) {

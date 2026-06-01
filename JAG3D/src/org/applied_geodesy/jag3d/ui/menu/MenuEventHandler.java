@@ -38,6 +38,7 @@ import org.applied_geodesy.jag3d.ui.dialog.ProjectionAndReductionDialog;
 import org.applied_geodesy.jag3d.ui.dialog.RankDefectDialog;
 import org.applied_geodesy.jag3d.ui.dialog.TableRowHighlightDialog;
 import org.applied_geodesy.jag3d.ui.dialog.TestStatisticDialog;
+import org.applied_geodesy.jag3d.ui.chios.ChiosGuiWorkflowController;
 
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
@@ -125,6 +126,14 @@ public class MenuEventHandler implements EventHandler<ActionEvent> {
 			
 		case CONGRUENT_POINT:
 			CongruentPointDialog.showAndWait();
+			break;
+
+		case CHIOS_PREVIEW:
+			ChiosGuiWorkflowController.getInstance().runPreviewFromCurrentProject();
+			break;
+
+		case CHIOS_WRITE_BACK:
+			ChiosGuiWorkflowController.getInstance().confirmAndWriteBackPendingResult();
 			break;
 			
 		case APROXIMATE_VALUES:

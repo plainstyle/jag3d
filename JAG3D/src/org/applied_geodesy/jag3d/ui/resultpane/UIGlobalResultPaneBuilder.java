@@ -108,6 +108,11 @@ public class UIGlobalResultPaneBuilder {
 		this.chiosResultDisplayPane.setPersistedText(persistedText);
 	}
 
+	public void setChiosResultModel(ChiosGuiResultTableModel model) {
+		this.init();
+		this.chiosResultDisplayPane.setModel(model);
+	}
+
 	private void init() {
 
 		if (this.resultDataNode != null)
