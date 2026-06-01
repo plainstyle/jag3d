@@ -10,7 +10,9 @@ package org.applied_geodesy.adjustment.network.chios;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.applied_geodesy.adjustment.network.NetworkAdjustment;
 import org.applied_geodesy.adjustment.network.observation.Direction;
@@ -18,6 +20,7 @@ import org.applied_geodesy.adjustment.network.observation.HorizontalDistance;
 import org.applied_geodesy.adjustment.network.observation.Observation;
 import org.applied_geodesy.adjustment.network.parameter.BestFitLineIntercept;
 import org.applied_geodesy.adjustment.network.point.DynamicPoint2D;
+import org.applied_geodesy.adjustment.network.point.Point;
 import org.applied_geodesy.adjustment.network.point.Point2D;
 
 public final class ChiosStraightProjectFactory {
@@ -101,8 +104,95 @@ public final class ChiosStraightProjectFactory {
 				dynamicToDynamicDistance);
 	}
 
+	public static Project createProject(ChiosStraightProjectSpec spec) {
+		NetworkAdjustment network = new NetworkAdjustment();
+		Map<Point, Point2D> pointMap = new LinkedHashMap<Point, Point2D>();
+		Map<ChiosStraightProjectSpec.DynamicGroupKey, BestFitLineIntercept> interceptsByGroup =
+				new LinkedHashMap<ChiosStraightProjectSpec.DynamicGroupKey, BestFitLineIntercept>();
+		List<Point2D> stablePoints = new ArrayList<Point2D>();
+		List<DynamicPoint2D> dynamicPoints = new ArrayList<DynamicPoint2D>();
+		List<BestFitLineIntercept> intercepts = new ArrayList<BestFitLineIntercept>();
+
+		for (ChiosStraightProjectSpec.DynamicGroupSpec group : spec.getDynamicGroups()) {
+			BestFitLineIntercept intercept = new BestFitLineIntercept(
+					group.getKey().getAlignmentName(),
+					group.getAlignmentParameters().getMalSlope(),
+					group.getAlignmentParameters().getIntercept());
+			interceptsByGroup.put(group.getKey(), intercept);
+			intercepts.add(intercept);
+		}
+
+		for (Point stablePoint : spec.getStablePoints()) {
+			Point2D copy = copyStablePoint(stablePoint);
+			pointMap.put(stablePoint, copy);
+			stablePoints.add(copy);
+		}
+
+		for (ChiosStraightProjectSpec.DynamicPointSpec dynamicPointSpec : spec.getDynamicPoints()) {
+			Point sourcePoint = dynamicPointSpec.getPoint();
+			ChiosDynamicPointId id = dynamicPointSpec.getId();
+			ChiosStraightProjectSpec.AlignmentParameters alignment = dynamicPointSpec.getAlignmentParameters();
+			BestFitLineIntercept intercept = interceptsByGroup.get(dynamicPointSpec.getGroupKey());
+			double easting = sourcePoint.getY();
+			DynamicPoint2D copy = new DynamicPoint2D(
+					sourcePoint.getName(),
+					alignment.getNorthing(easting),
+					easting,
+					intercept,
+					id.getNum(),
+					id.getCaseSign(),
+					id.getModuleNumber(),
+					id.isNorthSide());
+			pointMap.put(sourcePoint, copy);
+			dynamicPoints.add(copy);
+		}
+
+		List<Observation> observations = new ArrayList<Observation>();
+		for (Observation observation : spec.getObservations()) {
+			Point2D startPoint = pointMap.get(observation.getStartPoint());
+			Point2D endPoint = pointMap.get(observation.getEndPoint());
+			if (startPoint == null || endPoint == null)
+				continue;
+
+			Observation copy = copyObservation(observation, startPoint, endPoint);
+			observations.add(copy);
+
+			linkDynamicIntercept(copy);
+		}
+
+		for (Point2D point : stablePoints)
+			addNewPoint(network, point);
+		for (DynamicPoint2D point : dynamicPoints)
+			addNewPoint(network, point);
+		for (BestFitLineIntercept intercept : intercepts) {
+			if (!network.addAdditionalUnknownParameter(intercept))
+				throw new IllegalStateException("BestFitLineIntercept was not accepted into NetworkAdjustment: " + intercept.getGroupId());
+		}
+
+		return new Project(
+				network,
+				stablePoints,
+				dynamicPoints,
+				intercepts,
+				observations,
+				findDirection(observations, false, false),
+				findDistance(observations, false, false),
+				findDirection(observations, false, true),
+				findDistance(observations, false, true),
+				findDirection(observations, true, false),
+				findDistance(observations, true, false),
+				findDirection(observations, true, true),
+				findDistance(observations, true, true));
+	}
+
 	private static Point2D stablePoint(String name, double easting, double northing) {
 		return new Point2D(name, northing, easting);
+	}
+
+	private static Point2D copyStablePoint(Point point) {
+		if (point.getDimension() != 2)
+			throw new IllegalArgumentException("CHIOS straight-line factory supports 2D points only: " + point.getName());
+		return new Point2D(point.getName(), point.getX(), point.getY(), point.getZ());
 	}
 
 	private static DynamicPoint2D dynamicPoint(String name, double easting, BestFitLineIntercept intercept, double num) {
@@ -121,9 +211,69 @@ public final class ChiosStraightProjectFactory {
 		return new HorizontalDistance(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
 	}
 
+	private static Observation copyObservation(Observation observation, Point2D startPoint, Point2D endPoint) {
+		if (observation instanceof Direction) {
+			return new Direction(
+					observation.getId(),
+					startPoint,
+					endPoint,
+					observation.getStartPointHeight(),
+					observation.getEndPointHeight(),
+					observation.getValueApriori(),
+					observation.getStd(),
+					observation.getDistanceForUncertaintyModel());
+		}
+		if (observation instanceof HorizontalDistance) {
+			return new HorizontalDistance(
+					observation.getId(),
+					startPoint,
+					endPoint,
+					observation.getStartPointHeight(),
+					observation.getEndPointHeight(),
+					observation.getValueApriori(),
+					observation.getStd(),
+					observation.getDistanceForUncertaintyModel());
+		}
+		throw new IllegalArgumentException("Unsupported CHIOS straight-line observation: " + observation.getClass().getName());
+	}
+
 	private static void link(BestFitLineIntercept intercept, Observation... observations) {
 		for (Observation observation : observations)
 			intercept.setObservation(observation);
+	}
+
+	private static void linkDynamicIntercept(Observation observation) {
+		if (observation.getStartPoint() instanceof DynamicPoint2D) {
+			DynamicPoint2D dynamicPoint = (DynamicPoint2D)observation.getStartPoint();
+			dynamicPoint.getIntercept().setObservation(observation);
+		}
+		if (observation.getEndPoint() instanceof DynamicPoint2D) {
+			DynamicPoint2D dynamicPoint = (DynamicPoint2D)observation.getEndPoint();
+			if (observation.getStartPoint() instanceof DynamicPoint2D &&
+					((DynamicPoint2D)observation.getStartPoint()).getIntercept() == dynamicPoint.getIntercept())
+				return;
+			dynamicPoint.getIntercept().setObservation(observation);
+		}
+	}
+
+	private static Direction findDirection(List<Observation> observations, boolean startDynamic, boolean endDynamic) {
+		for (Observation observation : observations) {
+			if (observation instanceof Direction &&
+					(observation.getStartPoint() instanceof DynamicPoint2D) == startDynamic &&
+					(observation.getEndPoint() instanceof DynamicPoint2D) == endDynamic)
+				return (Direction)observation;
+		}
+		throw new IllegalStateException("Missing Direction observation for dynamic pattern");
+	}
+
+	private static HorizontalDistance findDistance(List<Observation> observations, boolean startDynamic, boolean endDynamic) {
+		for (Observation observation : observations) {
+			if (observation instanceof HorizontalDistance &&
+					(observation.getStartPoint() instanceof DynamicPoint2D) == startDynamic &&
+					(observation.getEndPoint() instanceof DynamicPoint2D) == endDynamic)
+				return (HorizontalDistance)observation;
+		}
+		throw new IllegalStateException("Missing HorizontalDistance observation for dynamic pattern");
 	}
 
 	private static void addNewPoint(NetworkAdjustment network, Point2D point) {
