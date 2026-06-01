@@ -1,0 +1,24 @@
+# VPW300 CHIOS straight-line fixture  (semicolon-separated)
+# 2 stable + 2 dynamic, 8 observations
+#
+# ALIGNMENT: name; northingA; eastingA; northingB; eastingB
+# Reader derives mal_slope = (nA-nB)/(eA-eB) and b_hat = nA - m*eA
+ALIGNMENT;VPW300;295773.496;266248.079;296245.112;265940.364
+#
+# STABLE: name; northing; easting
+STABLE;VPW300-A;295773.496;266248.079
+STABLE;VPW300-B;296245.112;265940.364
+#
+# DYNAMIC: name; easting  (northing derived from ALIGNMENT)
+DYNAMIC;VPW300(4,N,589);266198.000
+DYNAMIC;VPW300(4,N,612);266030.000
+#
+# DIR/DIST: id; from_point; to_point
+DIR;1;VPW300-A;VPW300-B
+DIST;2;VPW300-A;VPW300-B
+DIR;3;VPW300-A;VPW300(4,N,589)
+DIST;4;VPW300-A;VPW300(4,N,589)
+DIR;5;VPW300(4,N,589);VPW300-B
+DIST;6;VPW300(4,N,589);VPW300-B
+DIR;7;VPW300(4,N,589);VPW300(4,N,612)
+DIST;8;VPW300(4,N,589);VPW300(4,N,612)
