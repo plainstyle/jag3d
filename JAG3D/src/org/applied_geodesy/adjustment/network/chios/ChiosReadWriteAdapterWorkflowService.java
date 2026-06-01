@@ -55,11 +55,38 @@ public final class ChiosReadWriteAdapterWorkflowService {
 			throw new IllegalStateException("CHIOS adjustment did not converge: " + state);
 
 		String persistedSidecar = ChiosResultPersistenceService.serialise(result);
+
+		// Snapshot dynamic point coordinates before mutation so that any unexpected
+		// RuntimeException in the writeback loop can roll the raw network back to its
+		// pre-call state.  setX0/setY0 are trivially infallible (simple array writes),
+		// so the catch path is defensive rather than routinely triggered.
+		Map<Point, double[]> coordSnapshot = snapshotDynamicCoords(spec);
 		List<WriteBack> writeBacks = createWriteBacks(spec, result);
-		for (WriteBack writeBack : writeBacks)
-			writeBack.apply();
+		try {
+			for (WriteBack writeBack : writeBacks)
+				writeBack.apply();
+		} catch (RuntimeException e) {
+			rollback(coordSnapshot);
+			throw e;
+		}
 
 		return new Result(spec, project, state, result, persistedSidecar);
+	}
+
+	private static Map<Point, double[]> snapshotDynamicCoords(ChiosStraightProjectSpec spec) {
+		Map<Point, double[]> snapshot = new LinkedHashMap<Point, double[]>();
+		for (ChiosStraightProjectSpec.DynamicPointSpec dps : spec.getDynamicPoints()) {
+			Point p = dps.getPoint();
+			snapshot.put(p, new double[] { p.getX0(), p.getY0() });
+		}
+		return snapshot;
+	}
+
+	private static void rollback(Map<Point, double[]> snapshot) {
+		for (Map.Entry<Point, double[]> entry : snapshot.entrySet()) {
+			entry.getKey().setX0(entry.getValue()[0]);
+			entry.getKey().setY0(entry.getValue()[1]);
+		}
 	}
 
 	private static List<WriteBack> createWriteBacks(

@@ -38,6 +38,7 @@ public class ChiosReadWriteAdapterWorkflowTest {
 		testInvalidSyntaxProducesNoMutation();
 		testMissingAlignmentProducesNoMutation();
 		testWrongAlignmentNameProducesNoMutation();
+		testAdjustmentFailureProducesNoMutation();
 
 		System.out.println("\n=================================================");
 		if (failures == 0)
@@ -171,6 +172,50 @@ public class ChiosReadWriteAdapterWorkflowTest {
 						ChiosStraightProjectFactory.VPW300_M_AL,
 						ChiosStraightProjectFactory.VPW300_B_HAT);
 		assertWorkflowFailureNoMutation("wrong alignment name", raw, wrongAlignment);
+	}
+
+	private static void testAdjustmentFailureProducesNoMutation() {
+		System.out.println("\n=== Adjustment/factory failure (no dynamic observations) produces no mutation ===");
+		// dynNoObs has no connected observations, so the live CHIOS project's alignment
+		// intercept would have 0 linked observations.  addAdditionalUnknownParameter()
+		// rejects it and the factory throws IllegalStateException before any writeback.
+		//
+		// NetworkAdjustment.addNewPoint() requires dim >= observation count, so a Point2D
+		// with no observations cannot be added as an unknown.  We register dynNoObs as a
+		// stochastic point instead: it ends up in allPoints (visible to the adapter) but
+		// contributes no observations to projectObservations.
+		NetworkAdjustment network = new NetworkAdjustment();
+		Point2D stableA = new Point2D("VPW300-A",
+				ChiosStraightProjectFactory.VPW300_NA, ChiosStraightProjectFactory.VPW300_EA);
+		Point2D stableB = new Point2D("VPW300-B",
+				ChiosStraightProjectFactory.VPW300_NB, ChiosStraightProjectFactory.VPW300_EB);
+		Point2D dynNoObs = new Point2D("VPW300(4,N,589)",
+				ChiosStraightProjectFactory.northing(E589), E589);
+
+		// Only stable-to-stable observations; none involve dynNoObs.
+		new Direction(1, stableA, stableB, 0, 0, 0, 0.003, 0);
+		new HorizontalDistance(2, stableA, stableB, 0, 0, 0, 0.003, 0);
+
+		addNewPoint(network, stableA);
+		addNewPoint(network, stableB);
+		if (!network.addStochasticPoint(dynNoObs, null))
+			throw new IllegalStateException("Failed to register dynNoObs as stochastic point");
+
+		double dynX = dynNoObs.getX(), dynY = dynNoObs.getY();
+		double dynX0 = dynNoObs.getX0(), dynY0 = dynNoObs.getY0();
+
+		boolean threw = false;
+		try {
+			ChiosReadWriteAdapterWorkflowService.execute(network, alignment());
+		} catch (IllegalArgumentException | IllegalStateException e) {
+			threw = true;
+		}
+
+		checkTrue("exception thrown: adjustment failure", threw);
+		checkClose("adj-failure dyn X unchanged", dynNoObs.getX(), dynX, ATOL);
+		checkClose("adj-failure dyn Y unchanged", dynNoObs.getY(), dynY, ATOL);
+		checkClose("adj-failure dyn X0 unchanged", dynNoObs.getX0(), dynX0, ATOL);
+		checkClose("adj-failure dyn Y0 unchanged", dynNoObs.getY0(), dynY0, ATOL);
 	}
 
 	private static void assertWorkflowFailureNoMutation(
