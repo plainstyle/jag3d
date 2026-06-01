@@ -1,0 +1,230 @@
+/***********************************************************************
+ * CHIOS straight-line project factory.
+ *
+ * Minimal, non-GUI fixture builder for the straight-line VPW300-style
+ * dynamic model. It creates a real NetworkAdjustment with ordinary 2D
+ * stable points, dynamic 2D points, one shared intercept, and terrestrial
+ * Direction/HorizontalDistance observations.
+ ***********************************************************************/
+package org.applied_geodesy.adjustment.network.chios;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import org.applied_geodesy.adjustment.network.NetworkAdjustment;
+import org.applied_geodesy.adjustment.network.observation.Direction;
+import org.applied_geodesy.adjustment.network.observation.HorizontalDistance;
+import org.applied_geodesy.adjustment.network.observation.Observation;
+import org.applied_geodesy.adjustment.network.parameter.BestFitLineIntercept;
+import org.applied_geodesy.adjustment.network.point.DynamicPoint2D;
+import org.applied_geodesy.adjustment.network.point.Point2D;
+
+public final class ChiosStraightProjectFactory {
+	public static final double VPW300_EA = 266248.079;
+	public static final double VPW300_NA = 295773.496;
+	public static final double VPW300_EB = 265940.364;
+	public static final double VPW300_NB = 296245.112;
+	public static final double VPW300_M_AL = (VPW300_NA - VPW300_NB) / (VPW300_EA - VPW300_EB);
+	public static final double VPW300_B_HAT = VPW300_NA - VPW300_M_AL * VPW300_EA;
+
+	private ChiosStraightProjectFactory() {
+	}
+
+	public static Project createVPW300Project() {
+		NetworkAdjustment network = new NetworkAdjustment();
+		Point2D stableA = stablePoint("VPW300-A", VPW300_EA, VPW300_NA);
+		Point2D stableB = stablePoint("VPW300-B", VPW300_EB, VPW300_NB);
+
+		BestFitLineIntercept intercept = new BestFitLineIntercept("VPW300", VPW300_M_AL, VPW300_B_HAT);
+		DynamicPoint2D dynamic589 = dynamicPoint("VPW300(4,N,589)", 266198.000, intercept, 589.0);
+		DynamicPoint2D dynamic612 = dynamicPoint("VPW300(4,N,612)", 266030.000, intercept, 612.0);
+
+		Direction stableToStableDirection = direction(1, stableA, stableB);
+		HorizontalDistance stableToStableDistance = distance(2, stableA, stableB);
+		Direction stableToDynamicDirection = direction(3, stableA, dynamic589);
+		HorizontalDistance stableToDynamicDistance = distance(4, stableA, dynamic589);
+		Direction dynamicToStableDirection = direction(5, dynamic589, stableB);
+		HorizontalDistance dynamicToStableDistance = distance(6, dynamic589, stableB);
+		Direction dynamicToDynamicDirection = direction(7, dynamic589, dynamic612);
+		HorizontalDistance dynamicToDynamicDistance = distance(8, dynamic589, dynamic612);
+
+		link(intercept,
+				stableToDynamicDirection,
+				stableToDynamicDistance,
+				dynamicToStableDirection,
+				dynamicToStableDistance,
+				dynamicToDynamicDirection,
+				dynamicToDynamicDistance);
+
+		addNewPoint(network, stableA);
+		addNewPoint(network, stableB);
+		addNewPoint(network, dynamic589);
+		addNewPoint(network, dynamic612);
+		if (!network.addAdditionalUnknownParameter(intercept))
+			throw new IllegalStateException("BestFitLineIntercept was not accepted into NetworkAdjustment");
+
+		List<Point2D> stablePoints = new ArrayList<Point2D>();
+		stablePoints.add(stableA);
+		stablePoints.add(stableB);
+
+		List<DynamicPoint2D> dynamicPoints = new ArrayList<DynamicPoint2D>();
+		dynamicPoints.add(dynamic589);
+		dynamicPoints.add(dynamic612);
+
+		List<BestFitLineIntercept> intercepts = new ArrayList<BestFitLineIntercept>();
+		intercepts.add(intercept);
+
+		List<Observation> observations = new ArrayList<Observation>();
+		observations.add(stableToStableDirection);
+		observations.add(stableToStableDistance);
+		observations.add(stableToDynamicDirection);
+		observations.add(stableToDynamicDistance);
+		observations.add(dynamicToStableDirection);
+		observations.add(dynamicToStableDistance);
+		observations.add(dynamicToDynamicDirection);
+		observations.add(dynamicToDynamicDistance);
+
+		return new Project(
+				network,
+				stablePoints,
+				dynamicPoints,
+				intercepts,
+				observations,
+				stableToStableDirection,
+				stableToStableDistance,
+				stableToDynamicDirection,
+				stableToDynamicDistance,
+				dynamicToStableDirection,
+				dynamicToStableDistance,
+				dynamicToDynamicDirection,
+				dynamicToDynamicDistance);
+	}
+
+	private static Point2D stablePoint(String name, double easting, double northing) {
+		return new Point2D(name, northing, easting);
+	}
+
+	private static DynamicPoint2D dynamicPoint(String name, double easting, BestFitLineIntercept intercept, double num) {
+		return new DynamicPoint2D(name, northing(easting), easting, intercept, num, +1, 4, true);
+	}
+
+	public static double northing(double easting) {
+		return VPW300_M_AL * easting + VPW300_B_HAT;
+	}
+
+	private static Direction direction(int id, Point2D start, Point2D end) {
+		return new Direction(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
+	}
+
+	private static HorizontalDistance distance(int id, Point2D start, Point2D end) {
+		return new HorizontalDistance(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
+	}
+
+	private static void link(BestFitLineIntercept intercept, Observation... observations) {
+		for (Observation observation : observations)
+			intercept.setObservation(observation);
+	}
+
+	private static void addNewPoint(NetworkAdjustment network, Point2D point) {
+		if (!network.addNewPoint(point, null))
+			throw new IllegalStateException("Point was not accepted into NetworkAdjustment: " + point.getName());
+	}
+
+	public static final class Project {
+		private final NetworkAdjustment network;
+		private final List<Point2D> stablePoints;
+		private final List<DynamicPoint2D> dynamicPoints;
+		private final List<BestFitLineIntercept> intercepts;
+		private final List<Observation> observations;
+		private final Direction stableToStableDirection;
+		private final HorizontalDistance stableToStableDistance;
+		private final Direction stableToDynamicDirection;
+		private final HorizontalDistance stableToDynamicDistance;
+		private final Direction dynamicToStableDirection;
+		private final HorizontalDistance dynamicToStableDistance;
+		private final Direction dynamicToDynamicDirection;
+		private final HorizontalDistance dynamicToDynamicDistance;
+
+		private Project(
+				NetworkAdjustment network,
+				List<Point2D> stablePoints,
+				List<DynamicPoint2D> dynamicPoints,
+				List<BestFitLineIntercept> intercepts,
+				List<Observation> observations,
+				Direction stableToStableDirection,
+				HorizontalDistance stableToStableDistance,
+				Direction stableToDynamicDirection,
+				HorizontalDistance stableToDynamicDistance,
+				Direction dynamicToStableDirection,
+				HorizontalDistance dynamicToStableDistance,
+				Direction dynamicToDynamicDirection,
+				HorizontalDistance dynamicToDynamicDistance) {
+			this.network = network;
+			this.stablePoints = Collections.unmodifiableList(new ArrayList<Point2D>(stablePoints));
+			this.dynamicPoints = Collections.unmodifiableList(new ArrayList<DynamicPoint2D>(dynamicPoints));
+			this.intercepts = Collections.unmodifiableList(new ArrayList<BestFitLineIntercept>(intercepts));
+			this.observations = Collections.unmodifiableList(new ArrayList<Observation>(observations));
+			this.stableToStableDirection = stableToStableDirection;
+			this.stableToStableDistance = stableToStableDistance;
+			this.stableToDynamicDirection = stableToDynamicDirection;
+			this.stableToDynamicDistance = stableToDynamicDistance;
+			this.dynamicToStableDirection = dynamicToStableDirection;
+			this.dynamicToStableDistance = dynamicToStableDistance;
+			this.dynamicToDynamicDirection = dynamicToDynamicDirection;
+			this.dynamicToDynamicDistance = dynamicToDynamicDistance;
+		}
+
+		public NetworkAdjustment getNetworkAdjustment() {
+			return this.network;
+		}
+
+		public List<Point2D> getStablePoints() {
+			return this.stablePoints;
+		}
+
+		public List<DynamicPoint2D> getDynamicPoints() {
+			return this.dynamicPoints;
+		}
+
+		public List<BestFitLineIntercept> getIntercepts() {
+			return this.intercepts;
+		}
+
+		public List<Observation> getObservations() {
+			return this.observations;
+		}
+
+		public Direction getStableToStableDirection() {
+			return this.stableToStableDirection;
+		}
+
+		public HorizontalDistance getStableToStableDistance() {
+			return this.stableToStableDistance;
+		}
+
+		public Direction getStableToDynamicDirection() {
+			return this.stableToDynamicDirection;
+		}
+
+		public HorizontalDistance getStableToDynamicDistance() {
+			return this.stableToDynamicDistance;
+		}
+
+		public Direction getDynamicToStableDirection() {
+			return this.dynamicToStableDirection;
+		}
+
+		public HorizontalDistance getDynamicToStableDistance() {
+			return this.dynamicToStableDistance;
+		}
+
+		public Direction getDynamicToDynamicDirection() {
+			return this.dynamicToDynamicDirection;
+		}
+
+		public HorizontalDistance getDynamicToDynamicDistance() {
+			return this.dynamicToDynamicDistance;
+		}
+	}
+}
