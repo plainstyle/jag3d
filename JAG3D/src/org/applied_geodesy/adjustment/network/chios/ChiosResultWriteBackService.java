@@ -75,6 +75,8 @@ public final class ChiosResultWriteBackService {
 					point.getName(),
 					groupId,
 					point.getNum(),
+					point.getY0(),
+					point.getX0(),
 					point.getEasting(),
 					point.getX(),
 					point.getStdY(),

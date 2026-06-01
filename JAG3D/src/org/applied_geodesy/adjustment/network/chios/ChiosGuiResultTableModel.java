@@ -1,0 +1,223 @@
+/***********************************************************************
+ * CHIOS Stage 10C: read-only GUI result table model.
+ *
+ * This class is a display projection only. It reads immutable CHIOS result
+ * data and never writes JAG3D coordinates, observations, or project storage.
+ ***********************************************************************/
+package org.applied_geodesy.adjustment.network.chios;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+public final class ChiosGuiResultTableModel {
+	public static final String CONVENTION_LABEL = "JAG3D X = Northing, JAG3D Y = Easting";
+	public static final String EMPTY_MESSAGE = "No persisted CHIOS result is available.";
+	public static final String ERROR_MESSAGE = "CHIOS result data could not be read.";
+
+	public enum State {
+		READY,
+		EMPTY,
+		ERROR
+	}
+
+	private final State state;
+	private final String message;
+	private final List<Row> rows;
+
+	private ChiosGuiResultTableModel(State state, String message, List<Row> rows) {
+		this.state = state;
+		this.message = message;
+		this.rows = Collections.unmodifiableList(new ArrayList<Row>(rows));
+	}
+
+	public static ChiosGuiResultTableModel empty() {
+		return new ChiosGuiResultTableModel(State.EMPTY, EMPTY_MESSAGE, Collections.<Row>emptyList());
+	}
+
+	public static ChiosGuiResultTableModel error(String detail) {
+		String message = ERROR_MESSAGE;
+		if (detail != null && !detail.trim().isEmpty())
+			message += " " + detail.trim();
+		return new ChiosGuiResultTableModel(State.ERROR, message, Collections.<Row>emptyList());
+	}
+
+	public static ChiosGuiResultTableModel fromPersistedFile(Path path) {
+		if (path == null || !Files.isRegularFile(path))
+			return empty();
+
+		try {
+			return fromPersistedText(new String(Files.readAllBytes(path), StandardCharsets.UTF_8));
+		}
+		catch (IOException e) {
+			return error(e.getMessage());
+		}
+	}
+
+	public static ChiosGuiResultTableModel fromPersistedText(String text) {
+		if (text == null || text.trim().isEmpty())
+			return empty();
+
+		try {
+			return fromResult(ChiosResultPersistenceService.deserialise(text));
+		}
+		catch (RuntimeException e) {
+			return error(e.getMessage());
+		}
+	}
+
+	public static ChiosGuiResultTableModel fromResult(ChiosAdjustmentResult result) {
+		if (result == null)
+			return empty();
+
+		List<Row> rows = new ArrayList<Row>();
+		for (ChiosGroupResult group : result.getGroupResults()) {
+			for (ChiosPointResult point : group.getPointResults()) {
+				rows.add(new Row(
+						point.getPointName(),
+						group.getGroupName(),
+						point.getOriginalEasting(),
+						point.getOriginalNorthing(),
+						point.getAdjustedEasting(),
+						point.getDerivedNorthing(),
+						movement(point),
+						group.getBHat(),
+						isVpw300(group.getGroupName(), point.getPointName()),
+						CONVENTION_LABEL));
+			}
+		}
+
+		if (rows.isEmpty())
+			return empty();
+		return new ChiosGuiResultTableModel(State.READY, null, rows);
+	}
+
+	public State getState() {
+		return this.state;
+	}
+
+	public boolean isReady() {
+		return this.state == State.READY;
+	}
+
+	public boolean isEmpty() {
+		return this.state == State.EMPTY;
+	}
+
+	public boolean isError() {
+		return this.state == State.ERROR;
+	}
+
+	public String getMessage() {
+		return this.message;
+	}
+
+	public String getConventionLabel() {
+		return CONVENTION_LABEL;
+	}
+
+	public List<Row> getRows() {
+		return this.rows;
+	}
+
+	private static Double movement(ChiosPointResult point) {
+		double originalEasting = point.getOriginalEasting();
+		double originalNorthing = point.getOriginalNorthing();
+		double adjustedEasting = point.getAdjustedEasting();
+		double adjustedNorthing = point.getDerivedNorthing();
+		if (!isFinite(originalEasting) || !isFinite(originalNorthing) ||
+				!isFinite(adjustedEasting) || !isFinite(adjustedNorthing))
+			return null;
+		return Double.valueOf(Math.hypot(adjustedEasting - originalEasting,
+				adjustedNorthing - originalNorthing));
+	}
+
+	private static boolean isFinite(double value) {
+		return !Double.isNaN(value) && !Double.isInfinite(value);
+	}
+
+	private static boolean isVpw300(String groupName, String pointName) {
+		return "VPW300".equals(groupName) ||
+				(pointName != null && pointName.startsWith("VPW300("));
+	}
+
+	public static final class Row {
+		private final String pointId;
+		private final String dynamicGroupId;
+		private final double originalEasting;
+		private final double originalNorthing;
+		private final double adjustedEasting;
+		private final double adjustedNorthing;
+		private final Double movement;
+		private final double sharedBHatIntercept;
+		private final boolean vpw300Convention;
+		private final String conventionLabel;
+
+		private Row(
+				String pointId,
+				String dynamicGroupId,
+				double originalEasting,
+				double originalNorthing,
+				double adjustedEasting,
+				double adjustedNorthing,
+				Double movement,
+				double sharedBHatIntercept,
+				boolean vpw300Convention,
+				String conventionLabel) {
+			this.pointId = pointId;
+			this.dynamicGroupId = dynamicGroupId;
+			this.originalEasting = originalEasting;
+			this.originalNorthing = originalNorthing;
+			this.adjustedEasting = adjustedEasting;
+			this.adjustedNorthing = adjustedNorthing;
+			this.movement = movement;
+			this.sharedBHatIntercept = sharedBHatIntercept;
+			this.vpw300Convention = vpw300Convention;
+			this.conventionLabel = conventionLabel;
+		}
+
+		public String getPointId() {
+			return this.pointId;
+		}
+
+		public String getDynamicGroupId() {
+			return this.dynamicGroupId;
+		}
+
+		public double getOriginalEasting() {
+			return this.originalEasting;
+		}
+
+		public double getOriginalNorthing() {
+			return this.originalNorthing;
+		}
+
+		public double getAdjustedEasting() {
+			return this.adjustedEasting;
+		}
+
+		public double getAdjustedNorthing() {
+			return this.adjustedNorthing;
+		}
+
+		public Double getMovement() {
+			return this.movement;
+		}
+
+		public double getSharedBHatIntercept() {
+			return this.sharedBHatIntercept;
+		}
+
+		public boolean isVpw300Convention() {
+			return this.vpw300Convention;
+		}
+
+		public String getConventionLabel() {
+			return this.conventionLabel;
+		}
+	}
+}

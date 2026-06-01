@@ -50,6 +50,8 @@ public class GlobalResultTypeListCell extends ListCell<Node> {
 			return i18n.getString("GlobalResultTableListCell.principal_component.label", "Principal component analysis");
 		case RESIDUAL_SIGN_DISTRIBUTION:
 			return i18n.getString("GlobalResultTableListCell.residual_sign_distribution.label", "Sign distribution analysis");
+		case CHIOS_RESULT:
+			return i18n.getString("GlobalResultTableListCell.chios_result.label", "CHIOS results");
 		}
 		return null;
 	}

@@ -45,6 +45,8 @@ public final class ChiosResultPersistenceService {
 				kv(sb, "pointName", point.getPointName());
 				kv(sb, "groupName", point.getGroupName());
 				kv(sb, "chainage", point.getChainage());
+				kv(sb, "originalEasting", point.getOriginalEasting());
+				kv(sb, "originalNorthing", point.getOriginalNorthing());
 				kv(sb, "adjustedEasting", point.getAdjustedEasting());
 				kv(sb, "derivedNorthing", point.getDerivedNorthing());
 				kv(sb, "sigmaEasting", point.getSigmaEasting());
@@ -81,12 +83,19 @@ public final class ChiosResultPersistenceService {
 				String pointName = p.readString("pointName");
 				String pointGroup = p.readString("groupName");
 				double chainage = p.readDouble("chainage");
+				double originalEasting = Double.NaN;
+				double originalNorthing = Double.NaN;
+				if (p.hasKey("originalEasting")) {
+					originalEasting = p.readDouble("originalEasting");
+					originalNorthing = p.readDouble("originalNorthing");
+				}
 				double easting = p.readDouble("adjustedEasting");
 				double northing = p.readDouble("derivedNorthing");
 				double sigmaE = p.readDouble("sigmaEasting");
 				boolean pointConverged = p.readBoolean("converged");
 				p.expect(POINT_END);
 				pointResults.add(new ChiosPointResult(pointName, pointGroup, chainage,
+						originalEasting, originalNorthing,
 						easting, northing, sigmaE, pointConverged));
 			}
 			p.expect(GROUP_END);
@@ -132,6 +141,23 @@ public final class ChiosResultPersistenceService {
 					return line;
 			}
 			throw new IllegalStateException("Unexpected end of CHIOS result text at line " + pos);
+		}
+
+		private String peek() {
+			int peekPos = pos;
+			while (peekPos < lines.length) {
+				String line = lines[peekPos].trim();
+				if (!line.isEmpty())
+					return line;
+				peekPos++;
+			}
+			throw new IllegalStateException("Unexpected end of CHIOS result text at line " + pos);
+		}
+
+		boolean hasKey(String key) {
+			String line = peek();
+			int eq = line.indexOf('=');
+			return eq >= 0 && key.equals(line.substring(0, eq));
 		}
 
 		void expect(String token) {

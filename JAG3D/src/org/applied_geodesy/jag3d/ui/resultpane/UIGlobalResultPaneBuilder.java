@@ -21,10 +21,13 @@
 
 package org.applied_geodesy.jag3d.ui.resultpane;
 
+import org.applied_geodesy.adjustment.network.chios.ChiosAdjustmentResult;
+import org.applied_geodesy.adjustment.network.chios.ChiosGuiResultTableModel;
 import org.applied_geodesy.jag3d.sql.ProjectDatabaseStateChangeListener;
 import org.applied_geodesy.jag3d.sql.ProjectDatabaseStateEvent;
 import org.applied_geodesy.jag3d.sql.ProjectDatabaseStateType;
 import org.applied_geodesy.jag3d.sql.SQLManager;
+import org.applied_geodesy.jag3d.ui.chios.ChiosResultDisplayPane;
 import org.applied_geodesy.jag3d.ui.table.UIPrincipalComponentTableBuilder;
 import org.applied_geodesy.jag3d.ui.table.UIResidualSignDistributionTableBuilder;
 import org.applied_geodesy.jag3d.ui.table.UITestStatisticTableBuilder;
@@ -73,6 +76,8 @@ public class UIGlobalResultPaneBuilder {
 				UIVarianceComponentTableBuilder.getInstance().getTableModel(
 						UIVarianceComponentTableBuilder.getInstance().getTable(UIVarianceComponentTableBuilder.VarianceComponentDisplayType.OVERALL_COMPONENTS)
 						).setAll(UIVarianceComponentTableBuilder.getInstance().getEmptyRow());
+				if (chiosResultDisplayPane != null)
+					chiosResultDisplayPane.setModel(ChiosGuiResultTableModel.empty());
 			}
 		}
 	}
@@ -80,6 +85,7 @@ public class UIGlobalResultPaneBuilder {
 	private static UIGlobalResultPaneBuilder resultPaneBuilder = new UIGlobalResultPaneBuilder();
 
 	private Node resultDataNode = null;
+	private ChiosResultDisplayPane chiosResultDisplayPane = null;
 
 	private UIGlobalResultPaneBuilder() {}
 
@@ -90,6 +96,16 @@ public class UIGlobalResultPaneBuilder {
 	
 	public Node getNode() {
 		return this.resultDataNode;
+	}
+
+	public void setChiosResult(ChiosAdjustmentResult result) {
+		this.init();
+		this.chiosResultDisplayPane.setResult(result);
+	}
+
+	public void setChiosResultText(String persistedText) {
+		this.init();
+		this.chiosResultDisplayPane.setPersistedText(persistedText);
 	}
 
 	private void init() {
@@ -116,12 +132,17 @@ public class UIGlobalResultPaneBuilder {
 		residualSignDistributionTable.setUserData(GlobalResultType.RESIDUAL_SIGN_DISTRIBUTION);
 		residualSignDistributionTable.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
 
+		this.chiosResultDisplayPane = new ChiosResultDisplayPane();
+		this.chiosResultDisplayPane.setUserData(GlobalResultType.CHIOS_RESULT);
+		this.chiosResultDisplayPane.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+
 		StackPane contenPane = new StackPane();
 		contenPane.setPadding(new Insets(10, 30, 10, 30)); // oben, rechts, unten, links
-		contenPane.getChildren().addAll(testStatisticTable, varianceComponentTable, residualSignDistributionTable, principalComponentTable);
+		contenPane.getChildren().addAll(testStatisticTable, varianceComponentTable, residualSignDistributionTable, principalComponentTable, this.chiosResultDisplayPane);
 		varianceComponentTable.setVisible(false);
 		principalComponentTable.setVisible(false);
 		residualSignDistributionTable.setVisible(false);
+		this.chiosResultDisplayPane.setVisible(false);
 
 		ComboBox<Node> paneSwitcherComboBox = new ComboBox<Node>();
 		paneSwitcherComboBox.setCellFactory(new Callback<ListView<Node>, ListCell<Node>>() {
@@ -131,7 +152,7 @@ public class UIGlobalResultPaneBuilder {
             }
 		});
 		paneSwitcherComboBox.setButtonCell(new GlobalResultTypeListCell());
-		paneSwitcherComboBox.getItems().addAll(testStatisticTable, varianceComponentTable, residualSignDistributionTable, principalComponentTable);
+		paneSwitcherComboBox.getItems().addAll(testStatisticTable, varianceComponentTable, residualSignDistributionTable, principalComponentTable, this.chiosResultDisplayPane);
 		paneSwitcherComboBox.getSelectionModel().selectedItemProperty().addListener(new ChangeListener<Node>() {
 
 			@Override
