@@ -3,8 +3,13 @@
  *
  * Minimal, non-GUI fixture builder for the straight-line VPW300-style
  * dynamic model. It creates a real NetworkAdjustment with ordinary 2D
- * stable points, dynamic 2D points, one shared intercept, and terrestrial
- * Direction/HorizontalDistance observations.
+ * stable reference points, dynamic 2D points, one shared intercept, and
+ * terrestrial Direction/HorizontalDistance observations in proper groups.
+ *
+ * Stage 8: stable points are registered as reference points (not new
+ * points), observations are added to DirectionGroup/HorizontalDistanceGroup,
+ * and observed values are set from truth geometry so the project is
+ * immediately solvable without artificial perturbation.
  ***********************************************************************/
 package org.applied_geodesy.adjustment.network.chios;
 
@@ -18,6 +23,8 @@ import org.applied_geodesy.adjustment.network.NetworkAdjustment;
 import org.applied_geodesy.adjustment.network.observation.Direction;
 import org.applied_geodesy.adjustment.network.observation.HorizontalDistance;
 import org.applied_geodesy.adjustment.network.observation.Observation;
+import org.applied_geodesy.adjustment.network.observation.group.DirectionGroup;
+import org.applied_geodesy.adjustment.network.observation.group.HorizontalDistanceGroup;
 import org.applied_geodesy.adjustment.network.parameter.BestFitLineIntercept;
 import org.applied_geodesy.adjustment.network.point.DynamicPoint2D;
 import org.applied_geodesy.adjustment.network.point.Point;
@@ -43,14 +50,17 @@ public final class ChiosStraightProjectFactory {
 		DynamicPoint2D dynamic589 = dynamicPoint("VPW300(4,N,589)", 266198.000, intercept, 589.0);
 		DynamicPoint2D dynamic612 = dynamicPoint("VPW300(4,N,612)", 266030.000, intercept, 612.0);
 
-		Direction stableToStableDirection = direction(1, stableA, stableB);
-		HorizontalDistance stableToStableDistance = distance(2, stableA, stableB);
-		Direction stableToDynamicDirection = direction(3, stableA, dynamic589);
-		HorizontalDistance stableToDynamicDistance = distance(4, stableA, dynamic589);
-		Direction dynamicToStableDirection = direction(5, dynamic589, stableB);
-		HorizontalDistance dynamicToStableDistance = distance(6, dynamic589, stableB);
-		Direction dynamicToDynamicDirection = direction(7, dynamic589, dynamic612);
-		HorizontalDistance dynamicToDynamicDistance = distance(8, dynamic589, dynamic612);
+		DirectionGroup dirGroup = new DirectionGroup(1);
+		HorizontalDistanceGroup distGroup = new HorizontalDistanceGroup(2);
+
+		Direction stableToStableDirection = observedDirection(dirGroup, 1, stableA, stableB);
+		HorizontalDistance stableToStableDistance = observedDistance(distGroup, 2, stableA, stableB);
+		Direction stableToDynamicDirection = observedDirection(dirGroup, 3, stableA, dynamic589);
+		HorizontalDistance stableToDynamicDistance = observedDistance(distGroup, 4, stableA, dynamic589);
+		Direction dynamicToStableDirection = observedDirection(dirGroup, 5, dynamic589, stableB);
+		HorizontalDistance dynamicToStableDistance = observedDistance(distGroup, 6, dynamic589, stableB);
+		Direction dynamicToDynamicDirection = observedDirection(dirGroup, 7, dynamic589, dynamic612);
+		HorizontalDistance dynamicToDynamicDistance = observedDistance(distGroup, 8, dynamic589, dynamic612);
 
 		link(intercept,
 				stableToDynamicDirection,
@@ -60,8 +70,8 @@ public final class ChiosStraightProjectFactory {
 				dynamicToDynamicDirection,
 				dynamicToDynamicDistance);
 
-		addNewPoint(network, stableA);
-		addNewPoint(network, stableB);
+		addReferencePoint(network, stableA);
+		addReferencePoint(network, stableB);
 		addNewPoint(network, dynamic589);
 		addNewPoint(network, dynamic612);
 		if (!network.addAdditionalUnknownParameter(intercept))
@@ -147,6 +157,9 @@ public final class ChiosStraightProjectFactory {
 			dynamicPoints.add(copy);
 		}
 
+		DirectionGroup dirGroup = new DirectionGroup(1);
+		HorizontalDistanceGroup distGroup = new HorizontalDistanceGroup(2);
+
 		List<Observation> observations = new ArrayList<Observation>();
 		for (Observation observation : spec.getObservations()) {
 			Point2D startPoint = pointMap.get(observation.getStartPoint());
@@ -154,14 +167,14 @@ public final class ChiosStraightProjectFactory {
 			if (startPoint == null || endPoint == null)
 				continue;
 
-			Observation copy = copyObservation(observation, startPoint, endPoint);
+			Observation copy = copyObservation(observation, startPoint, endPoint, dirGroup, distGroup);
 			observations.add(copy);
 
 			linkDynamicIntercept(copy);
 		}
 
 		for (Point2D point : stablePoints)
-			addNewPoint(network, point);
+			addReferencePoint(network, point);
 		for (DynamicPoint2D point : dynamicPoints)
 			addNewPoint(network, point);
 		for (BestFitLineIntercept intercept : intercepts) {
@@ -203,17 +216,25 @@ public final class ChiosStraightProjectFactory {
 		return VPW300_M_AL * easting + VPW300_B_HAT;
 	}
 
-	private static Direction direction(int id, Point2D start, Point2D end) {
-		return new Direction(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
+	private static Direction observedDirection(DirectionGroup group, int id, Point2D start, Point2D end) {
+		Direction d = new Direction(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
+		group.add(d);
+		d.setValueApriori(d.getValueAposteriori());
+		return d;
 	}
 
-	private static HorizontalDistance distance(int id, Point2D start, Point2D end) {
-		return new HorizontalDistance(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
+	private static HorizontalDistance observedDistance(HorizontalDistanceGroup group, int id, Point2D start, Point2D end) {
+		HorizontalDistance h = new HorizontalDistance(id, start, end, 0.0, 0.0, 0.0, 0.003, 0.0);
+		group.add(h);
+		h.setValueApriori(h.getValueAposteriori());
+		return h;
 	}
 
-	private static Observation copyObservation(Observation observation, Point2D startPoint, Point2D endPoint) {
+	private static Observation copyObservation(Observation observation, Point2D startPoint, Point2D endPoint,
+			DirectionGroup dirGroup, HorizontalDistanceGroup distGroup) {
+		Observation copy;
 		if (observation instanceof Direction) {
-			return new Direction(
+			copy = new Direction(
 					observation.getId(),
 					startPoint,
 					endPoint,
@@ -222,9 +243,9 @@ public final class ChiosStraightProjectFactory {
 					observation.getValueApriori(),
 					observation.getStd(),
 					observation.getDistanceForUncertaintyModel());
-		}
-		if (observation instanceof HorizontalDistance) {
-			return new HorizontalDistance(
+			dirGroup.add((Direction)copy);
+		} else if (observation instanceof HorizontalDistance) {
+			copy = new HorizontalDistance(
 					observation.getId(),
 					startPoint,
 					endPoint,
@@ -233,8 +254,12 @@ public final class ChiosStraightProjectFactory {
 					observation.getValueApriori(),
 					observation.getStd(),
 					observation.getDistanceForUncertaintyModel());
+			distGroup.add((HorizontalDistance)copy);
+		} else {
+			throw new IllegalArgumentException("Unsupported CHIOS straight-line observation: " + observation.getClass().getName());
 		}
-		throw new IllegalArgumentException("Unsupported CHIOS straight-line observation: " + observation.getClass().getName());
+		copy.setValueApriori(copy.getValueAposteriori());
+		return copy;
 	}
 
 	private static void link(BestFitLineIntercept intercept, Observation... observations) {
@@ -274,6 +299,11 @@ public final class ChiosStraightProjectFactory {
 				return (HorizontalDistance)observation;
 		}
 		throw new IllegalStateException("Missing HorizontalDistance observation for dynamic pattern");
+	}
+
+	private static void addReferencePoint(NetworkAdjustment network, Point2D point) {
+		if (!network.addReferencePoint(point, null))
+			throw new IllegalStateException("Point was not accepted as reference: " + point.getName());
 	}
 
 	private static void addNewPoint(NetworkAdjustment network, Point2D point) {

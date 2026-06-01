@@ -1,8 +1,13 @@
 /***********************************************************************
- * CHIOS Stage 3: VPW300-style straight-line project factory gate.
+ * CHIOS Stage 3 (updated Stage 8): VPW300-style straight-line project
+ * factory gate.
  *
  * Builds a real NetworkAdjustment through the non-GUI project factory and
  * verifies live unknown admission plus the production Jacobian rows.
+ *
+ * Stage 8 update: stable points are reference points (not unknowns), so
+ * the network has 3 unknowns (d589 col 0, d612 col 1, bHat col 2) and
+ * stable-point partial columns no longer appear in the Jacobi matrix.
  ***********************************************************************/
 package org.applied_geodesy.adjustment.network.chios;
 
@@ -37,7 +42,7 @@ public class ChiosStraightProjectFactoryTest {
 		checkInt("intercept count", project.getIntercepts().size(), 1);
 		checkInt("factory observation count", project.getObservations().size(), 8);
 		checkInt("NetworkAdjustment observation count", network.getNumberOfObservations(), 8);
-		checkInt("NetworkAdjustment unknown columns", network.getNumberOfUnknownParameters(), 7);
+		checkInt("NetworkAdjustment unknown columns", network.getNumberOfUnknownParameters(), 3);
 
 		System.out.println("\n=== VPW300 Easting/Northing convention ===");
 		checkClose("A northing from factory line", ChiosStraightProjectFactory.northing(ChiosStraightProjectFactory.VPW300_EA), ChiosStraightProjectFactory.VPW300_NA, 1.0e-6);
@@ -46,26 +51,26 @@ public class ChiosStraightProjectFactoryTest {
 		checkClose("D1 stores derived Northing in X", d1.getX(), ChiosStraightProjectFactory.northing(d1.getY()), 1.0e-6);
 		checkApart("D1 swapped E/N remains detectable", ChiosStraightProjectFactory.northing(d1.getX()), d1.getY(), 1.0);
 
-		System.out.println("\n=== Live unknown layout ===");
-		checkInt("stable S1 starts at col 0", s1.getColInJacobiMatrix(), 0);
-		checkInt("stable S2 starts at col 2", s2.getColInJacobiMatrix(), 2);
-		checkInt("dynamic D1 one-column start", d1.getColInJacobiMatrix(), 4);
+		System.out.println("\n=== Live unknown layout (stable = reference, not unknown) ===");
+		checkTrue("stable S1 is a reference point (col < 0)", s1.getColInJacobiMatrix() < 0);
+		checkTrue("stable S2 is a reference point (col < 0)", s2.getColInJacobiMatrix() < 0);
+		checkInt("dynamic D1 one-column start", d1.getColInJacobiMatrix(), 0);
 		checkInt("dynamic D2 follows D1 by one column", d2.getColInJacobiMatrix() - d1.getColInJacobiMatrix(), 1);
-		checkInt("intercept follows dynamic block", intercept.getColInJacobiMatrix(), 6);
+		checkInt("intercept follows dynamic block", intercept.getColInJacobiMatrix(), 2);
 		checkTrue("intercept is in live unknown set", network.getUnknownParameters().contains(intercept));
 		checkTrue("intercept is linked to observations", intercept.getObservations().size() == 6);
 
 		System.out.println("\n=== Production Jacobian rows: stable-to-dynamic ===");
-		checkStableStart(project.getStableToDynamicDirection(), a, s1);
 		checkDynamicEnd(project.getStableToDynamicDirection(), a, d1, intercept);
-		checkStableStart(project.getStableToDynamicDistance(), a, s1);
+		checkZeroColumns(project.getStableToDynamicDirection(), a, d2);
 		checkDynamicEnd(project.getStableToDynamicDistance(), a, d1, intercept);
+		checkZeroColumns(project.getStableToDynamicDistance(), a, d2);
 
 		System.out.println("\n=== Production Jacobian rows: dynamic-to-stable ===");
 		checkDynamicStart(project.getDynamicToStableDirection(), a, d1, intercept);
-		checkStableEnd(project.getDynamicToStableDirection(), a, s2);
+		checkZeroColumns(project.getDynamicToStableDirection(), a, d2);
 		checkDynamicStart(project.getDynamicToStableDistance(), a, d1, intercept);
-		checkStableEnd(project.getDynamicToStableDistance(), a, s2);
+		checkZeroColumns(project.getDynamicToStableDistance(), a, d2);
 
 		System.out.println("\n=== Production Jacobian rows: dynamic-to-dynamic ===");
 		checkDynamicStartE(project.getDynamicToDynamicDirection(), a, d1);
@@ -77,11 +82,9 @@ public class ChiosStraightProjectFactoryTest {
 		checkEntry("D->D distance bHat additive sum", a, project.getDynamicToDynamicDistance().getRowInJacobiMatrix(), intercept.getColInJacobiMatrix(),
 				project.getDynamicToDynamicDistance().diffXs() + project.getDynamicToDynamicDistance().diffXe());
 
-		System.out.println("\n=== Production Jacobian rows: stable-to-stable unchanged ===");
-		checkStableStart(project.getStableToStableDirection(), a, s1);
-		checkStableEnd(project.getStableToStableDirection(), a, s2);
-		checkStableStart(project.getStableToStableDistance(), a, s1);
-		checkStableEnd(project.getStableToStableDistance(), a, s2);
+		System.out.println("\n=== Production Jacobian rows: stable-to-stable (all unknowns zero) ===");
+		checkAllDynamicColumnsZero(project.getStableToStableDirection(), a, d1, d2, intercept);
+		checkAllDynamicColumnsZero(project.getStableToStableDistance(), a, d1, d2, intercept);
 
 		System.out.println("\n=================================================");
 		if (failures == 0)
@@ -96,20 +99,6 @@ public class ChiosStraightProjectFactoryTest {
 		Method method = NetworkAdjustment.class.getDeclaredMethod("getJacobiMatrix");
 		method.setAccessible(true);
 		return (Matrix)method.invoke(network);
-	}
-
-	private static void checkStableStart(Observation observation, Matrix a, Point2D stablePoint) {
-		int row = observation.getRowInJacobiMatrix();
-		int col = stablePoint.getColInJacobiMatrix();
-		checkEntry(label(observation) + " stable start X", a, row, col, observation.diffXs());
-		checkEntry(label(observation) + " stable start Y", a, row, col + 1, observation.diffYs());
-	}
-
-	private static void checkStableEnd(Observation observation, Matrix a, Point2D stablePoint) {
-		int row = observation.getRowInJacobiMatrix();
-		int col = stablePoint.getColInJacobiMatrix();
-		checkEntry(label(observation) + " stable end X", a, row, col, observation.diffXe());
-		checkEntry(label(observation) + " stable end Y", a, row, col + 1, observation.diffYe());
 	}
 
 	private static void checkDynamicStart(Observation observation, Matrix a, DynamicPoint2D dynamicPoint, BestFitLineIntercept intercept) {
@@ -130,6 +119,19 @@ public class ChiosStraightProjectFactoryTest {
 	private static void checkDynamicEndE(Observation observation, Matrix a, DynamicPoint2D dynamicPoint) {
 		int row = observation.getRowInJacobiMatrix();
 		checkEntry(label(observation) + " dynamic end E", a, row, dynamicPoint.getColInJacobiMatrix(), dynamicEndE(observation));
+	}
+
+	private static void checkZeroColumns(Observation observation, Matrix a, DynamicPoint2D point) {
+		int row = observation.getRowInJacobiMatrix();
+		checkEntry(label(observation) + " zero col for " + point.getName(), a, row, point.getColInJacobiMatrix(), 0.0);
+	}
+
+	private static void checkAllDynamicColumnsZero(Observation observation, Matrix a,
+			DynamicPoint2D d1, DynamicPoint2D d2, BestFitLineIntercept intercept) {
+		int row = observation.getRowInJacobiMatrix();
+		checkEntry(label(observation) + " d1 col zero", a, row, d1.getColInJacobiMatrix(), 0.0);
+		checkEntry(label(observation) + " d2 col zero", a, row, d2.getColInJacobiMatrix(), 0.0);
+		checkEntry(label(observation) + " intercept col zero", a, row, intercept.getColInJacobiMatrix(), 0.0);
 	}
 
 	private static double dynamicStartE(Observation observation) {

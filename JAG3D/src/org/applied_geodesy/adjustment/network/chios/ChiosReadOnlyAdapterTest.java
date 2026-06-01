@@ -62,11 +62,13 @@ public class ChiosReadOnlyAdapterTest {
 		checkInt("built dynamic count", project.getDynamicPoints().size(), 2);
 		checkInt("built intercept count", project.getIntercepts().size(), 1);
 		checkInt("built observation count", builtNetwork.getNumberOfObservations(), 8);
-		checkInt("built unknown columns", builtNetwork.getNumberOfUnknownParameters(), 7);
+		checkInt("built unknown columns", builtNetwork.getNumberOfUnknownParameters(), 3);
 		checkTrue("built intercept is live", builtNetwork.getUnknownParameters().contains(intercept));
 		checkInt("built dynamic point column gap", project.getDynamicPoints().get(1).getColInJacobiMatrix() - project.getDynamicPoints().get(0).getColInJacobiMatrix(), 1);
-		checkStableStart(project.getStableToStableDirection(), a, project.getStablePoints().get(0));
-		checkStableEnd(project.getStableToStableDistance(), a, project.getStablePoints().get(1));
+		checkTrue("built stable S1 is reference (col < 0)", project.getStablePoints().get(0).getColInJacobiMatrix() < 0);
+		checkTrue("built stable S2 is reference (col < 0)", project.getStablePoints().get(1).getColInJacobiMatrix() < 0);
+		checkNoDynamic(project.getStableToStableDirection(), a, project.getDynamicPoints().get(0), project.getDynamicPoints().get(1), intercept);
+		checkNoDynamic(project.getStableToStableDistance(), a, project.getDynamicPoints().get(0), project.getDynamicPoints().get(1), intercept);
 		checkDynamicEnd(project.getStableToDynamicDirection(), a, project.getDynamicPoints().get(0), intercept);
 		checkDynamicStart(project.getDynamicToStableDistance(), a, project.getDynamicPoints().get(0), intercept);
 		checkDynamicStartE(project.getDynamicToDynamicDirection(), a, project.getDynamicPoints().get(0));
@@ -141,7 +143,7 @@ public class ChiosReadOnlyAdapterTest {
 				project.getDynamicPoints().get(0).getIntercept() == intercept &&
 				project.getDynamicPoints().get(1).getIntercept() == intercept &&
 				project.getDynamicPoints().get(2).getIntercept() == intercept);
-		checkInt("compact built unknown columns", builtNetwork.getNumberOfUnknownParameters(), 8);
+		checkInt("compact built unknown columns", builtNetwork.getNumberOfUnknownParameters(), 4);
 		checkInt("compact dynamic D2 follows D1", project.getDynamicPoints().get(1).getColInJacobiMatrix() - project.getDynamicPoints().get(0).getColInJacobiMatrix(), 1);
 		checkInt("compact dynamic D3 follows D2", project.getDynamicPoints().get(2).getColInJacobiMatrix() - project.getDynamicPoints().get(1).getColInJacobiMatrix(), 1);
 		checkInt("compact intercept follows dynamics", intercept.getColInJacobiMatrix() - project.getDynamicPoints().get(2).getColInJacobiMatrix(), 1);
@@ -266,18 +268,12 @@ public class ChiosReadOnlyAdapterTest {
 		return (Matrix)method.invoke(network);
 	}
 
-	private static void checkStableStart(Observation observation, Matrix a, Point2D stablePoint) {
+	private static void checkNoDynamic(Observation observation, Matrix a,
+			DynamicPoint2D d1, DynamicPoint2D d2, BestFitLineIntercept intercept) {
 		int row = observation.getRowInJacobiMatrix();
-		int col = stablePoint.getColInJacobiMatrix();
-		checkEntry(label(observation) + " stable start X", a, row, col, observation.diffXs());
-		checkEntry(label(observation) + " stable start Y", a, row, col + 1, observation.diffYs());
-	}
-
-	private static void checkStableEnd(Observation observation, Matrix a, Point2D stablePoint) {
-		int row = observation.getRowInJacobiMatrix();
-		int col = stablePoint.getColInJacobiMatrix();
-		checkEntry(label(observation) + " stable end X", a, row, col, observation.diffXe());
-		checkEntry(label(observation) + " stable end Y", a, row, col + 1, observation.diffYe());
+		checkEntry(label(observation) + " d1 col zero", a, row, d1.getColInJacobiMatrix(), 0.0);
+		checkEntry(label(observation) + " d2 col zero", a, row, d2.getColInJacobiMatrix(), 0.0);
+		checkEntry(label(observation) + " intercept col zero", a, row, intercept.getColInJacobiMatrix(), 0.0);
 	}
 
 	private static void checkDynamicStart(Observation observation, Matrix a, DynamicPoint2D dynamicPoint, BestFitLineIntercept intercept) {
