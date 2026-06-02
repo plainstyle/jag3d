@@ -44,12 +44,15 @@ public class ChiosGuiResultTableModelTest {
 		ChiosGuiResultTableModel.Row row = model.getRows().get(0);
 		checkEquals("point id", row.getPointId(), "VPW300(4,N,589)");
 		checkEquals("dynamic group id", row.getDynamicGroupId(), "VPW300");
+		checkExact("chainage", row.getChainage(), 589.0);
 
 		System.out.println("\n=== Easting/Northing display order guard ===");
 		checkExact("original Easting is not swapped", row.getOriginalEasting(), ORIGINAL_E_589);
 		checkExact("original Northing is not swapped", row.getOriginalNorthing(), ORIGINAL_N_589);
 		checkExact("adjusted Easting is not swapped", row.getAdjustedEasting(), ADJUSTED_E_589);
 		checkExact("adjusted Northing is not swapped", row.getAdjustedNorthing(), ADJUSTED_N_589);
+		checkExact("delta Easting", row.getDeltaEasting(), ADJUSTED_E_589 - ORIGINAL_E_589);
+		checkExact("delta Northing", row.getDeltaNorthing(), ADJUSTED_N_589 - ORIGINAL_N_589);
 		checkApart("original E and N remain distinguishable",
 				row.getOriginalEasting(), row.getOriginalNorthing(), 1000.0);
 		checkApart("adjusted E and N remain distinguishable",
@@ -81,6 +84,15 @@ public class ChiosGuiResultTableModelTest {
 		ChiosGuiResultTableModel emptyModel = ChiosGuiResultTableModel.fromResult(emptyResult);
 		checkEquals("empty result state", emptyModel.getState(), ChiosGuiResultTableModel.State.EMPTY);
 		checkInt("empty result row count", emptyModel.getRows().size(), 0);
+
+		ChiosGuiResultTableModel staleModel = ChiosGuiResultTableModel.stale();
+		checkEquals("stale model state", staleModel.getState(), ChiosGuiResultTableModel.State.STALE);
+		checkTrue("stale model message", staleModel.getMessage().contains("Run CHIOS preview again"));
+
+		ChiosGuiResultTableModel committedModel = ChiosGuiResultTableModel.committed(
+				ChiosGuiResultTableModel.fromResult(fixtureResult()).getRows());
+		checkEquals("committed model state", committedModel.getState(), ChiosGuiResultTableModel.State.COMMITTED);
+		checkInt("committed model keeps rows", committedModel.getRows().size(), 2);
 	}
 
 	private static void testMalformedResults() {

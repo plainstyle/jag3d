@@ -7,6 +7,12 @@
  * successful preview plus user confirmation.
  * defaultVPW300Alignment() is retained as a static fixture helper for
  * test and demo code only; it is not called from any production path.
+ *
+ * Stage 10L additions:
+ * - buildWritebackConfirmationMessage(int): operator-safe confirmation
+ *   text that explicitly states the coordinate convention and scope.
+ * - markPreviewStale(): invalidates the pending preview so writeback
+ *   is rejected until a fresh preview runs (call when project changes).
  ***********************************************************************/
 package org.applied_geodesy.jag3d.ui.chios;
 
@@ -54,6 +60,7 @@ public final class ChiosGuiWorkflowController {
 	}
 
 	public void setConfiguration(ChiosProjectConfiguration configuration) {
+		this.workflowService.markStale();
 		this.currentConfiguration = configuration;
 		this.configurationStatusText = configuration == null ?
 				NO_CONFIGURATION_STATUS :
@@ -193,6 +200,43 @@ public final class ChiosGuiWorkflowController {
 		}
 	}
 
+	/**
+	 * Builds the operator-facing writeback confirmation message.
+	 *
+	 * The message explicitly states:
+	 * - only dynamic CHIOS points will be updated
+	 * - stable/reference points will not be altered
+	 * - JAG3D X stores Northing
+	 * - JAG3D Y stores Easting
+	 * - the action writes adjusted CHIOS coordinates into the native JAG3D project
+	 *
+	 * Exposed as a public static method so that tests can verify the content
+	 * without going through the GUI confirmation dialog.
+	 */
+	public static String buildWritebackConfirmationMessage(int dynamicPointCount) {
+		return String.format(
+				"Writes adjusted CHIOS coordinates back to the native JAG3D project.\n" +
+				"Only %d dynamic CHIOS point(s) will be updated.\n" +
+				"Stable/reference points will not be altered.\n" +
+				"JAG3D X = Northing  (derived from the straight-line model)\n" +
+				"JAG3D Y = Easting   (from the CHIOS adjustment)\n" +
+				"Ordinary non-CHIOS observations remain unchanged.\n" +
+				"Save the JAG3D project after writeback to persist these coordinates.",
+				dynamicPointCount);
+	}
+
+	/**
+	 * Marks the current CHIOS preview as stale.
+	 *
+	 * Call this when the underlying project or configuration changes after a
+	 * preview has been run (e.g. a new project is opened). The pending preview
+	 * result is discarded and writeback will be rejected until a fresh preview
+	 * is run.
+	 */
+	public void markPreviewStale() {
+		this.workflowService.markStale();
+	}
+
 	public void confirmAndWriteBackPendingResult() {
 		if (this.currentConfiguration == null) {
 			OptionDialog.showWarningDialog(
@@ -214,7 +258,7 @@ public final class ChiosGuiWorkflowController {
 		Optional<ButtonType> confirmation = OptionDialog.showConfirmationDialog(
 				this.i18n.getString("ChiosGuiWorkflowController.message.confirm.title", "CHIOS writeback"),
 				this.i18n.getString("ChiosGuiWorkflowController.message.confirm.header", "Write adjusted CHIOS coordinates?"),
-				String.format(this.i18n.getString("ChiosGuiWorkflowController.message.confirm.message", "This updates %d dynamic raw point(s). Stable points and ordinary observations are not changed."), model.getRows().size()));
+				buildWritebackConfirmationMessage(model.getRows().size()));
 		if (!confirmation.isPresent() || confirmation.get() != ButtonType.OK)
 			return;
 

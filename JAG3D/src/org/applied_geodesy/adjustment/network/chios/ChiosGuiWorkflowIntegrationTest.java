@@ -68,6 +68,10 @@ public class ChiosGuiWorkflowIntegrationTest {
 
 		System.out.println("\n--- Explicit GUI writeback updates dynamic raw points only ---");
 		controller.writeBackPendingResult();
+		checkTrue("pending preview consumed after writeback",
+				!controller.hasPendingWriteBack());
+		checkEquals("model state after writeback",
+				controller.getResultModel().getState(), ChiosGuiResultTableModel.State.COMMITTED);
 		checkStableUnchanged(raw, before);
 		checkOrdinaryObservationsUnchanged(raw, before);
 		checkInt("writeback observation count",

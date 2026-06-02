@@ -80,6 +80,11 @@ public final class ChiosResultDisplayPane extends BorderPane {
 				return row.getDynamicGroupId();
 			}
 		}, 130.0));
+		this.table.getColumns().add(doubleColumn("Chainage", new DoubleValue() {
+			@Override public Double get(ChiosGuiResultTableModel.Row row) {
+				return Double.valueOf(row.getChainage());
+			}
+		}, 95.0));
 		this.table.getColumns().add(doubleColumn("Original Easting", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getOriginalEasting());
@@ -100,6 +105,16 @@ public final class ChiosResultDisplayPane extends BorderPane {
 				return Double.valueOf(row.getAdjustedNorthing());
 			}
 		}, 130.0));
+		this.table.getColumns().add(doubleColumn("Delta Easting", new DoubleValue() {
+			@Override public Double get(ChiosGuiResultTableModel.Row row) {
+				return Double.valueOf(row.getDeltaEasting());
+			}
+		}, 115.0));
+		this.table.getColumns().add(doubleColumn("Delta Northing", new DoubleValue() {
+			@Override public Double get(ChiosGuiResultTableModel.Row row) {
+				return Double.valueOf(row.getDeltaNorthing());
+			}
+		}, 115.0));
 		this.table.getColumns().add(doubleColumn("Movement", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return row.getMovement();

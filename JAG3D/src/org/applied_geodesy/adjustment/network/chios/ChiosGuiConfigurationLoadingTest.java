@@ -152,7 +152,11 @@ public class ChiosGuiConfigurationLoadingTest {
 				controller.getResultModel().getState(), ChiosGuiResultTableModel.State.READY);
 
 		controller.writeBackPendingResultWithLoadedConfiguration();
-		checkTrue("configured writeback leaves pending result available",
+		checkFalse("configured writeback consumes pending preview",
+				controller.hasPendingWriteBack());
+		checkEquals("configured writeback model committed",
+				controller.getResultModel().getState(), ChiosGuiResultTableModel.State.COMMITTED);
+		checkTrue("configured writeback leaves result rows available",
 				controller.getResultModel().getRows().size() >= 1);
 	}
 

@@ -3,6 +3,13 @@
  *
  * This class is a display projection only. It reads immutable CHIOS result
  * data and never writes JAG3D coordinates, observations, or project storage.
+ *
+ * Stage 10L additions:
+ * - State.STALE - preview result is stale; writeback must be rejected.
+ * - State.COMMITTED - writeback has been applied to the raw network.
+ * - Row.getChainage() - epoch / chainage identifier from ChiosPointResult.
+ * - Row.getDeltaEasting() / Row.getDeltaNorthing() - before/after deltas.
+ * - stale() / committed() factory methods.
  ***********************************************************************/
 package org.applied_geodesy.adjustment.network.chios;
 
@@ -15,14 +22,18 @@ import java.util.Collections;
 import java.util.List;
 
 public final class ChiosGuiResultTableModel {
-	public static final String CONVENTION_LABEL = "JAG3D X = Northing, JAG3D Y = Easting";
-	public static final String EMPTY_MESSAGE = "No persisted CHIOS result is available.";
-	public static final String ERROR_MESSAGE = "CHIOS result data could not be read.";
+	public static final String CONVENTION_LABEL   = "JAG3D X = Northing, JAG3D Y = Easting";
+	public static final String EMPTY_MESSAGE      = "No persisted CHIOS result is available.";
+	public static final String ERROR_MESSAGE      = "CHIOS result data could not be read.";
+	public static final String STALE_MESSAGE      = "CHIOS preview result is stale. Run CHIOS preview again before writeback.";
+	public static final String COMMITTED_MESSAGE  = "CHIOS writeback committed. Dynamic CHIOS points updated (JAG3D X = Northing, JAG3D Y = Easting).";
 
 	public enum State {
 		READY,
 		EMPTY,
-		ERROR
+		ERROR,
+		STALE,
+		COMMITTED
 	}
 
 	private final State state;
@@ -44,6 +55,17 @@ public final class ChiosGuiResultTableModel {
 		if (detail != null && !detail.trim().isEmpty())
 			message += " " + detail.trim();
 		return new ChiosGuiResultTableModel(State.ERROR, message, Collections.<Row>emptyList());
+	}
+
+	/** Creates a stale model: preview result is no longer valid for writeback. */
+	public static ChiosGuiResultTableModel stale() {
+		return new ChiosGuiResultTableModel(State.STALE, STALE_MESSAGE, Collections.<Row>emptyList());
+	}
+
+	/** Creates a committed model: writeback has been applied; rows show the written values. */
+	public static ChiosGuiResultTableModel committed(List<Row> rows) {
+		return new ChiosGuiResultTableModel(State.COMMITTED, COMMITTED_MESSAGE,
+				rows == null ? Collections.<Row>emptyList() : rows);
 	}
 
 	public static ChiosGuiResultTableModel fromPersistedFile(Path path) {
@@ -80,6 +102,7 @@ public final class ChiosGuiResultTableModel {
 				rows.add(new Row(
 						point.getPointName(),
 						group.getGroupName(),
+						point.getChainage(),
 						point.getOriginalEasting(),
 						point.getOriginalNorthing(),
 						point.getAdjustedEasting(),
@@ -112,6 +135,14 @@ public final class ChiosGuiResultTableModel {
 		return this.state == State.ERROR;
 	}
 
+	public boolean isStale() {
+		return this.state == State.STALE;
+	}
+
+	public boolean isCommitted() {
+		return this.state == State.COMMITTED;
+	}
+
 	public String getMessage() {
 		return this.message;
 	}
@@ -125,9 +156,9 @@ public final class ChiosGuiResultTableModel {
 	}
 
 	private static Double movement(ChiosPointResult point) {
-		double originalEasting = point.getOriginalEasting();
+		double originalEasting  = point.getOriginalEasting();
 		double originalNorthing = point.getOriginalNorthing();
-		double adjustedEasting = point.getAdjustedEasting();
+		double adjustedEasting  = point.getAdjustedEasting();
 		double adjustedNorthing = point.getDerivedNorthing();
 		if (!isFinite(originalEasting) || !isFinite(originalNorthing) ||
 				!isFinite(adjustedEasting) || !isFinite(adjustedNorthing))
@@ -148,6 +179,7 @@ public final class ChiosGuiResultTableModel {
 	public static final class Row {
 		private final String pointId;
 		private final String dynamicGroupId;
+		private final double chainage;
 		private final double originalEasting;
 		private final double originalNorthing;
 		private final double adjustedEasting;
@@ -160,6 +192,7 @@ public final class ChiosGuiResultTableModel {
 		private Row(
 				String pointId,
 				String dynamicGroupId,
+				double chainage,
 				double originalEasting,
 				double originalNorthing,
 				double adjustedEasting,
@@ -168,16 +201,17 @@ public final class ChiosGuiResultTableModel {
 				double sharedBHatIntercept,
 				boolean vpw300Convention,
 				String conventionLabel) {
-			this.pointId = pointId;
-			this.dynamicGroupId = dynamicGroupId;
-			this.originalEasting = originalEasting;
-			this.originalNorthing = originalNorthing;
-			this.adjustedEasting = adjustedEasting;
-			this.adjustedNorthing = adjustedNorthing;
-			this.movement = movement;
+			this.pointId           = pointId;
+			this.dynamicGroupId    = dynamicGroupId;
+			this.chainage          = chainage;
+			this.originalEasting   = originalEasting;
+			this.originalNorthing  = originalNorthing;
+			this.adjustedEasting   = adjustedEasting;
+			this.adjustedNorthing  = adjustedNorthing;
+			this.movement          = movement;
 			this.sharedBHatIntercept = sharedBHatIntercept;
-			this.vpw300Convention = vpw300Convention;
-			this.conventionLabel = conventionLabel;
+			this.vpw300Convention  = vpw300Convention;
+			this.conventionLabel   = conventionLabel;
 		}
 
 		public String getPointId() {
@@ -186,6 +220,11 @@ public final class ChiosGuiResultTableModel {
 
 		public String getDynamicGroupId() {
 			return this.dynamicGroupId;
+		}
+
+		/** Epoch / chainage identifier from the CHIOS dynamic point ID. */
+		public double getChainage() {
+			return this.chainage;
 		}
 
 		public double getOriginalEasting() {
@@ -202,6 +241,16 @@ public final class ChiosGuiResultTableModel {
 
 		public double getAdjustedNorthing() {
 			return this.adjustedNorthing;
+		}
+
+		/** Adjusted Easting minus original Easting; NaN if originals are unavailable. */
+		public double getDeltaEasting() {
+			return this.adjustedEasting - this.originalEasting;
+		}
+
+		/** Adjusted Northing minus original Northing; NaN if originals are unavailable. */
+		public double getDeltaNorthing() {
+			return this.adjustedNorthing - this.originalNorthing;
 		}
 
 		public Double getMovement() {

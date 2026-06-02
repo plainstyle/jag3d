@@ -214,8 +214,10 @@ public class ChiosGuiCommandBindingAndLaunchTest {
 		checkSnapshot("preview-only", raw, before);
 
 		controller.writeBackPendingResultWithLoadedConfiguration();
-		checkTrue("pending result remains safely managed after writeback",
+		checkFalse("pending preview is consumed after writeback",
 				controller.hasPendingWriteBack());
+		checkEquals("writeback result model committed",
+				controller.getResultModel().getState(), ChiosGuiResultTableModel.State.COMMITTED);
 		checkStableUnchanged(raw, before);
 		checkOrdinaryObservationsUnchanged(raw, before);
 		checkDynamicWriteBack(raw.dyn589, before,
@@ -229,8 +231,17 @@ public class ChiosGuiCommandBindingAndLaunchTest {
 		checkConvention(raw.dyn612);
 
 		Snapshot afterFirstWriteBack = Snapshot.capture(raw);
-		controller.writeBackPendingResultWithLoadedConfiguration();
-		checkSnapshot("repeat-writeback-idempotent", raw, afterFirstWriteBack);
+		boolean repeatWritebackThrew = false;
+		try {
+			controller.writeBackPendingResultWithLoadedConfiguration();
+		}
+		catch (IllegalStateException e) {
+			repeatWritebackThrew = true;
+			System.out.println("  repeat-writeback guard: " + e.getMessage());
+		}
+		checkTrue("repeat writeback is refused after pending preview is consumed",
+				repeatWritebackThrew);
+		checkSnapshot("repeat-writeback-refused", raw, afterFirstWriteBack);
 
 		String controllerSource = controllerSource();
 		String confirmBody = methodBody(controllerSource, "confirmAndWriteBackPendingResult");

@@ -111,8 +111,10 @@ public class ChiosGuiLaunchSmokeTest {
 		ChiosReadWriteAdapterWorkflowService.Result preview =
 				svc.runPreview(fixture.getNetwork(), fixture.getAlignment());
 		svc.writeBackPendingResult();
-		checkTrue("result still held after writeback (service is not cleared)",
+		checkFalse("pending preview is consumed after writeback",
 				svc.hasPendingWriteBack());
+		checkEquals("result model is committed after writeback",
+				svc.getResultModel().getState(), ChiosGuiResultTableModel.State.COMMITTED);
 
 		ChiosAdjustmentResult result = preview.getAdjustmentResult();
 		checkTrue("adjustment result has at least one point", result.getAllPointResults().size() >= 1);
