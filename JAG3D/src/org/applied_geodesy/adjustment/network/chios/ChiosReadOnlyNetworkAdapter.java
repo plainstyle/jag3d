@@ -17,21 +17,21 @@ import org.applied_geodesy.adjustment.network.parameter.UnknownParameter;
 import org.applied_geodesy.adjustment.network.point.Point;
 
 public final class ChiosReadOnlyNetworkAdapter {
-	private final Map<String, ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters;
+	private final Map<String, ChiosAlignment> alignments;
 
-	public ChiosReadOnlyNetworkAdapter(Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters) {
-		this.alignmentParameters = new LinkedHashMap<String, ChiosStraightProjectSpec.AlignmentParameters>();
-		for (ChiosStraightProjectSpec.AlignmentParameters alignment : alignmentParameters) {
-			if (this.alignmentParameters.put(alignment.getAlignmentName(), alignment) != null)
-				throw new IllegalArgumentException("Duplicate CHIOS alignment parameters: " + alignment.getAlignmentName());
+	public ChiosReadOnlyNetworkAdapter(Collection<? extends ChiosAlignment> alignments) {
+		this.alignments = new LinkedHashMap<String, ChiosAlignment>();
+		for (ChiosAlignment alignment : alignments) {
+			if (this.alignments.put(alignment.getAlignmentName(), alignment) != null)
+				throw new IllegalArgumentException("Duplicate CHIOS alignment: " + alignment.getAlignmentName());
 		}
 	}
 
-	public static ChiosStraightProjectSpec inspect(NetworkAdjustment network, ChiosStraightProjectSpec.AlignmentParameters... alignmentParameters) {
-		List<ChiosStraightProjectSpec.AlignmentParameters> alignments = new ArrayList<ChiosStraightProjectSpec.AlignmentParameters>();
-		for (ChiosStraightProjectSpec.AlignmentParameters alignment : alignmentParameters)
-			alignments.add(alignment);
-		return new ChiosReadOnlyNetworkAdapter(alignments).inspect(network);
+	public static ChiosStraightProjectSpec inspect(NetworkAdjustment network, ChiosAlignment... alignments) {
+		List<ChiosAlignment> list = new ArrayList<ChiosAlignment>();
+		for (ChiosAlignment alignment : alignments)
+			list.add(alignment);
+		return new ChiosReadOnlyNetworkAdapter(list).inspect(network);
 	}
 
 	public ChiosStraightProjectSpec inspect(NetworkAdjustment network) {
@@ -43,12 +43,12 @@ public final class ChiosReadOnlyNetworkAdapter {
 		for (Point point : readPoints(network)) {
 			if (ChiosDynamicPointId.isValid(point.getName())) {
 				ChiosDynamicPointId id = ChiosDynamicPointId.parse(point.getName());
-				ChiosStraightProjectSpec.AlignmentParameters alignment = this.alignmentParameters.get(id.getAlignmentName());
+				ChiosAlignment alignment = this.alignments.get(id.getAlignmentName());
 				if (alignment == null)
-					throw new IllegalArgumentException("Missing CHIOS alignment parameters for " + id.getAlignmentName());
+					throw new IllegalArgumentException("Missing CHIOS alignment for " + id.getAlignmentName());
 
 				ChiosStraightProjectSpec.DynamicPointSpec dynamicPoint =
-						new ChiosStraightProjectSpec.DynamicPointSpec(point, id, alignment);
+						new ChiosStraightProjectSpec.DynamicPointSpec(point, id, requireAlignmentParameters(alignment));
 				dynamicPoints.add(dynamicPoint);
 
 				ChiosStraightProjectSpec.DynamicGroupKey key = dynamicPoint.getGroupKey();
@@ -69,7 +69,8 @@ public final class ChiosReadOnlyNetworkAdapter {
 
 		List<ChiosStraightProjectSpec.DynamicGroupSpec> dynamicGroups = new ArrayList<ChiosStraightProjectSpec.DynamicGroupSpec>();
 		for (Map.Entry<ChiosStraightProjectSpec.DynamicGroupKey, List<ChiosStraightProjectSpec.DynamicPointSpec>> entry : groupedDynamicPoints.entrySet()) {
-			ChiosStraightProjectSpec.AlignmentParameters alignment = this.alignmentParameters.get(entry.getKey().getAlignmentName());
+			ChiosStraightProjectSpec.AlignmentParameters alignment =
+					requireAlignmentParameters(this.alignments.get(entry.getKey().getAlignmentName()));
 			dynamicGroups.add(new ChiosStraightProjectSpec.DynamicGroupSpec(entry.getKey(), alignment, entry.getValue()));
 		}
 
@@ -78,14 +79,30 @@ public final class ChiosReadOnlyNetworkAdapter {
 				dynamicPoints,
 				dynamicGroups,
 				readObservations(network),
-				this.alignmentParameters);
+				toAlignmentParametersMap(this.alignments));
+	}
+
+	private static ChiosStraightProjectSpec.AlignmentParameters requireAlignmentParameters(ChiosAlignment alignment) {
+		if (alignment instanceof ChiosStraightProjectSpec.AlignmentParameters)
+			return (ChiosStraightProjectSpec.AlignmentParameters) alignment;
+		throw new IllegalArgumentException(
+				"CHIOS straight-line factory requires AlignmentParameters for alignment: " + alignment.getAlignmentName());
+	}
+
+	private static Map<String, ChiosStraightProjectSpec.AlignmentParameters> toAlignmentParametersMap(
+			Map<String, ChiosAlignment> alignments) {
+		Map<String, ChiosStraightProjectSpec.AlignmentParameters> result =
+				new LinkedHashMap<String, ChiosStraightProjectSpec.AlignmentParameters>();
+		for (Map.Entry<String, ChiosAlignment> entry : alignments.entrySet())
+			result.put(entry.getKey(), requireAlignmentParameters(entry.getValue()));
+		return result;
 	}
 
 	private boolean isKnownMalformedChiosId(String value) {
 		if (value == null)
 			return false;
 
-		for (String alignmentName : this.alignmentParameters.keySet()) {
+		for (String alignmentName : this.alignments.keySet()) {
 			if (value.startsWith(alignmentName + "("))
 				return true;
 

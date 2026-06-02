@@ -24,20 +24,19 @@ public final class ChiosGuiWorkflowService {
 
 	public ChiosReadWriteAdapterWorkflowService.Result runPreview(
 			NetworkAdjustment rawNetwork,
-			ChiosStraightProjectSpec.AlignmentParameters... alignmentParameters) {
-		List<ChiosStraightProjectSpec.AlignmentParameters> alignments =
-				new ArrayList<ChiosStraightProjectSpec.AlignmentParameters>();
-		for (ChiosStraightProjectSpec.AlignmentParameters alignment : alignmentParameters)
-			alignments.add(alignment);
-		return runPreview(rawNetwork, alignments);
+			ChiosAlignment... alignments) {
+		List<ChiosAlignment> list = new ArrayList<ChiosAlignment>();
+		for (ChiosAlignment alignment : alignments)
+			list.add(alignment);
+		return runPreview(rawNetwork, list);
 	}
 
 	public ChiosReadWriteAdapterWorkflowService.Result runPreview(
 			NetworkAdjustment rawNetwork,
-			Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters) {
+			Collection<? extends ChiosAlignment> alignments) {
 		try {
 			ChiosReadWriteAdapterWorkflowService.Result result =
-					ChiosReadWriteAdapterWorkflowService.preview(rawNetwork, alignmentParameters);
+					ChiosReadWriteAdapterWorkflowService.preview(rawNetwork, alignments);
 			this.resultModel = ChiosGuiResultTableModel.fromResult(result.getAdjustmentResult());
 			this.pendingResult = result;
 			return result;

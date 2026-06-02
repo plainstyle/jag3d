@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.applied_geodesy.adjustment.network.NetworkAdjustment;
+import org.applied_geodesy.adjustment.network.chios.ChiosAlignment;
 import org.applied_geodesy.adjustment.network.chios.ChiosGuiResultTableModel;
 import org.applied_geodesy.adjustment.network.chios.ChiosGuiWorkflowService;
 import org.applied_geodesy.adjustment.network.chios.ChiosProjectConfiguration;
@@ -124,11 +125,11 @@ public final class ChiosGuiWorkflowController {
 
 	public ChiosReadWriteAdapterWorkflowService.Result preview(
 			NetworkAdjustment rawNetwork,
-			Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters,
+			Collection<? extends ChiosAlignment> alignments,
 			boolean displayResult) {
 		try {
 			ChiosReadWriteAdapterWorkflowService.Result result =
-					this.workflowService.runPreview(rawNetwork, alignmentParameters);
+					this.workflowService.runPreview(rawNetwork, alignments);
 			if (displayResult)
 				UIGlobalResultPaneBuilder.getInstance().setChiosResultModel(this.workflowService.getResultModel());
 			return result;
@@ -143,8 +144,8 @@ public final class ChiosGuiWorkflowController {
 	public ChiosReadWriteAdapterWorkflowService.Result preview(
 			NetworkAdjustment rawNetwork,
 			boolean displayResult,
-			ChiosStraightProjectSpec.AlignmentParameters... alignmentParameters) {
-		return this.preview(rawNetwork, Arrays.asList(alignmentParameters), displayResult);
+			ChiosAlignment... alignments) {
+		return this.preview(rawNetwork, Arrays.asList(alignments), displayResult);
 	}
 
 	public ChiosReadWriteAdapterWorkflowService.Result previewWithConfiguration(

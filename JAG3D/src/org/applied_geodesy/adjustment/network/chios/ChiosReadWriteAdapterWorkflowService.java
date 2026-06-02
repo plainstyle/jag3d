@@ -25,42 +25,40 @@ public final class ChiosReadWriteAdapterWorkflowService {
 
 	public static Result execute(
 			NetworkAdjustment rawNetwork,
-			ChiosStraightProjectSpec.AlignmentParameters... alignmentParameters) {
-		List<ChiosStraightProjectSpec.AlignmentParameters> alignments =
-				new ArrayList<ChiosStraightProjectSpec.AlignmentParameters>();
-		for (ChiosStraightProjectSpec.AlignmentParameters alignment : alignmentParameters)
-			alignments.add(alignment);
-		return execute(rawNetwork, alignments);
+			ChiosAlignment... alignments) {
+		List<ChiosAlignment> list = new ArrayList<ChiosAlignment>();
+		for (ChiosAlignment alignment : alignments)
+			list.add(alignment);
+		return execute(rawNetwork, list);
 	}
 
 	public static Result execute(
 			NetworkAdjustment rawNetwork,
-			Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters) {
-		Result result = preview(rawNetwork, alignmentParameters);
+			Collection<? extends ChiosAlignment> alignments) {
+		Result result = preview(rawNetwork, alignments);
 		writeBack(result);
 		return result;
 	}
 
 	public static Result preview(
 			NetworkAdjustment rawNetwork,
-			ChiosStraightProjectSpec.AlignmentParameters... alignmentParameters) {
-		List<ChiosStraightProjectSpec.AlignmentParameters> alignments =
-				new ArrayList<ChiosStraightProjectSpec.AlignmentParameters>();
-		for (ChiosStraightProjectSpec.AlignmentParameters alignment : alignmentParameters)
-			alignments.add(alignment);
-		return preview(rawNetwork, alignments);
+			ChiosAlignment... alignments) {
+		List<ChiosAlignment> list = new ArrayList<ChiosAlignment>();
+		for (ChiosAlignment alignment : alignments)
+			list.add(alignment);
+		return preview(rawNetwork, list);
 	}
 
 	public static Result preview(
 			NetworkAdjustment rawNetwork,
-			Collection<ChiosStraightProjectSpec.AlignmentParameters> alignmentParameters) {
+			Collection<? extends ChiosAlignment> alignments) {
 		if (rawNetwork == null)
 			throw new IllegalArgumentException("Raw NetworkAdjustment must not be null");
-		if (alignmentParameters == null)
-			throw new IllegalArgumentException("CHIOS alignment parameters must not be null");
+		if (alignments == null)
+			throw new IllegalArgumentException("CHIOS alignments must not be null");
 
 		ChiosStraightProjectSpec spec =
-				new ChiosReadOnlyNetworkAdapter(alignmentParameters).inspect(rawNetwork);
+				new ChiosReadOnlyNetworkAdapter(alignments).inspect(rawNetwork);
 		if (spec.getDynamicPoints().isEmpty())
 			throw new IllegalArgumentException("Raw NetworkAdjustment contains no CHIOS dynamic points");
 
