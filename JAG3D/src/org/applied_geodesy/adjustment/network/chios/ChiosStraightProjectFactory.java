@@ -37,6 +37,8 @@ public final class ChiosStraightProjectFactory {
 	public static final double VPW300_NB = 296245.112;
 	public static final double VPW300_M_AL = (VPW300_NA - VPW300_NB) / (VPW300_EA - VPW300_EB);
 	public static final double VPW300_B_HAT = VPW300_NA - VPW300_M_AL * VPW300_EA;
+	private static final ChiosStraightProjectSpec.AlignmentParameters VPW300_ALIGNMENT =
+			new ChiosStraightProjectSpec.AlignmentParameters("VPW300", VPW300_M_AL, VPW300_B_HAT);
 
 	private ChiosStraightProjectFactory() {
 	}
@@ -238,10 +240,11 @@ public final class ChiosStraightProjectFactory {
 			ChiosDynamicPointId id = dynamicPointSpec.getId();
 			ChiosStraightProjectSpec.AlignmentParameters alignment = dynamicPointSpec.getAlignmentParameters();
 			BestFitLineIntercept intercept = interceptsByGroup.get(dynamicPointSpec.getGroupKey());
-			double easting = sourcePoint.getY();
+			double freeCoordinate = sourcePoint.getY();
+			double easting = alignment.getDerivedEasting(freeCoordinate);
 			DynamicPoint2D copy = new DynamicPoint2D(
 					sourcePoint.getName(),
-					alignment.getNorthing(easting),
+					alignment.getDerivedNorthing(freeCoordinate),
 					easting,
 					intercept,
 					id.getNum(),
@@ -304,11 +307,11 @@ public final class ChiosStraightProjectFactory {
 	}
 
 	private static DynamicPoint2D dynamicPoint(String name, double easting, BestFitLineIntercept intercept, double num) {
-		return new DynamicPoint2D(name, northing(easting), easting, intercept, num, +1, 4, true);
+		return new DynamicPoint2D(name, VPW300_ALIGNMENT.getDerivedNorthing(easting), easting, intercept, num, +1, 4, true);
 	}
 
 	public static double northing(double easting) {
-		return VPW300_M_AL * easting + VPW300_B_HAT;
+		return VPW300_ALIGNMENT.getDerivedNorthing(easting);
 	}
 
 	private static Direction observedDirection(DirectionGroup group, int id, Point2D start, Point2D end) {

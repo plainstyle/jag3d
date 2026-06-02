@@ -56,7 +56,7 @@ public final class ChiosStraightProjectSpec {
 		return this.alignmentParameters.get(alignmentName);
 	}
 
-	public static final class AlignmentParameters {
+	public static final class AlignmentParameters implements ChiosAlignment {
 		private final String alignmentName;
 		private final double malSlope;
 		private final double intercept;
@@ -100,11 +100,74 @@ public final class ChiosStraightProjectSpec {
 		}
 
 		public double getNorthing(double easting) {
-			return this.malSlope * easting + this.intercept;
+			return this.getDerivedNorthing(easting);
 		}
 
 		public double getMovementFactor(ChiosDynamicPointId id) {
 			return id.getCaseSign() * (id.getNum() - this.fixedPierNum) / this.expansionGap;
+		}
+
+		@Override
+		public ChiosAlignmentProjection project(double northing, double easting) {
+			return this.project(northing, easting, this.intercept);
+		}
+
+		public ChiosAlignmentProjection project(double northing, double easting, double intercept) {
+			validateFinite(northing, "northing");
+			validateFinite(easting, "easting");
+			validateFinite(intercept, "intercept");
+
+			double denominator = 1.0 + this.malSlope * this.malSlope;
+			double projectedEasting = (easting + this.malSlope * (northing - intercept)) / denominator;
+			double projectedNorthing = this.getDerivedNorthing(projectedEasting, intercept);
+			double chainage = this.getChainageFromFreeCoordinate(projectedEasting);
+			double signedOffset = (northing - this.getDerivedNorthing(easting, intercept)) / Math.sqrt(denominator);
+			return new ChiosAlignmentProjection(
+					this.alignmentName,
+					northing,
+					easting,
+					projectedNorthing,
+					projectedEasting,
+					projectedEasting,
+					chainage,
+					signedOffset);
+		}
+
+		@Override
+		public double getChainage(double northing, double easting) {
+			return this.project(northing, easting).getChainage();
+		}
+
+		public double getChainageFromFreeCoordinate(double freeCoordinate) {
+			return Math.hypot(1.0, this.malSlope) * freeCoordinate;
+		}
+
+		@Override
+		public double getDerivedNorthing(double freeCoordinate) {
+			return this.getDerivedNorthing(freeCoordinate, this.intercept);
+		}
+
+		public double getDerivedNorthing(double freeCoordinate, double intercept) {
+			return this.malSlope * freeCoordinate + intercept;
+		}
+
+		@Override
+		public double getDerivedEasting(double freeCoordinate) {
+			return this.getDerivedEasting(freeCoordinate, this.intercept);
+		}
+
+		public double getDerivedEasting(double freeCoordinate, double intercept) {
+			return freeCoordinate;
+		}
+
+		@Override
+		public boolean isDynamicPointOnAlignment(ChiosDynamicPointId id) {
+			return id != null && this.alignmentName.equals(id.getAlignmentName());
+		}
+
+		private static void validateFinite(double value, String name) {
+			if (!Double.isFinite(value))
+				throw new IllegalArgumentException(name + " must be finite");
 		}
 	}
 
@@ -161,6 +224,9 @@ public final class ChiosStraightProjectSpec {
 			this.point = point;
 			this.id = id;
 			this.alignmentParameters = alignmentParameters;
+			if (!alignmentParameters.isDynamicPointOnAlignment(id))
+				throw new IllegalArgumentException("Dynamic point " + point.getName() +
+						" does not belong to CHIOS alignment " + alignmentParameters.getAlignmentName());
 			this.movementFactor = alignmentParameters.getMovementFactor(id);
 		}
 
