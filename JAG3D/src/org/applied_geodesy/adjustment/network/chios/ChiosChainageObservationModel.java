@@ -9,6 +9,10 @@
  *
  * bHat is part of the endpoint construction but cancels in the same-line
  * difference, so the analytical bHat partial is exactly zero.
+ *
+ * Stage 12: the ChiosAlignment overload uses getDerivedNorthing() and
+ * getChainage() from the interface so that the model is no longer coupled
+ * to the straight-line AlignmentParameters fields directly.
  ***********************************************************************/
 package org.applied_geodesy.adjustment.network.chios;
 
@@ -56,6 +60,76 @@ public final class ChiosChainageObservationModel {
 				sideSign * alignmentScale,
 				0.0);
 
+		return new Evaluation(
+				referenceNorthing,
+				targetNorthing,
+				predictedMovement,
+				observedMovement,
+				predictedChainageValue,
+				observedChainageValue,
+				residual,
+				movementResidual,
+				partials);
+	}
+
+	/**
+	 * Evaluates the chainage observation model through the ChiosAlignment
+	 * interface.  Uses getDerivedNorthing() and getChainage() so that the
+	 * model is not coupled to straight-line AlignmentParameters fields.
+	 *
+	 * For any straight-line alignment the results are numerically equivalent
+	 * to evaluate(alignmentSlope, bHat, ...).  The alignment scale for the
+	 * Jacobian partials is derived as |ΔChainage / ΔEasting|, which equals
+	 * hypot(1, malSlope) for a straight-line alignment.
+	 *
+	 * @param alignment                    the alignment geometry (must not be null)
+	 * @param referenceEasting             JAG3D Y of the reference dynamic point
+	 * @param targetEasting                JAG3D Y of the target dynamic point
+	 * @param observedChainageValue        observed Δnum reading
+	 * @param dynamicConstantPerMillimeter mm of movement per unit of num
+	 * @param sideSign                     +1 north side, -1 south side
+	 */
+	public static Evaluation evaluate(
+			ChiosAlignment alignment,
+			double referenceEasting,
+			double targetEasting,
+			double observedChainageValue,
+			double dynamicConstantPerMillimeter,
+			int sideSign) {
+		if (alignment == null)
+			throw new IllegalArgumentException("alignment must not be null");
+		validate(referenceEasting, "referenceEasting");
+		validate(targetEasting, "targetEasting");
+		validate(observedChainageValue, "observedChainageValue");
+		validate(dynamicConstantPerMillimeter, "dynamicConstantPerMillimeter");
+		if (dynamicConstantPerMillimeter == 0.0)
+			throw new IllegalArgumentException("Dynamic constant must not be zero");
+		if (sideSign != -1 && sideSign != +1)
+			throw new IllegalArgumentException("Side sign must be -1 or +1");
+
+		double referenceNorthing = alignment.getDerivedNorthing(referenceEasting);
+		double targetNorthing = alignment.getDerivedNorthing(targetEasting);
+		double referenceChainage = alignment.getChainage(referenceNorthing, referenceEasting);
+		double targetChainage = alignment.getChainage(targetNorthing, targetEasting);
+
+		double deltaChainage = targetChainage - referenceChainage;
+		double deltaEasting = targetEasting - referenceEasting;
+		// Arc-length rate w.r.t. the free coordinate; equals hypot(1, malSlope)
+		// for a straight-line alignment.
+		double alignmentScale = Math.abs(deltaChainage / deltaEasting);
+
+		double predictedMovement = sideSign * deltaChainage;
+		double predictedChainageValue = predictedMovement / dynamicConstantPerMillimeter;
+		double observedMovement = observedChainageValue * dynamicConstantPerMillimeter;
+		double residual = predictedChainageValue - observedChainageValue;
+		double movementResidual = predictedMovement - observedMovement;
+		Partials partials = new Partials(
+				-sideSign * alignmentScale / dynamicConstantPerMillimeter,
+				 sideSign * alignmentScale / dynamicConstantPerMillimeter,
+				 0.0,
+				-sideSign * alignmentScale,
+				 sideSign * alignmentScale,
+				 0.0);
 		return new Evaluation(
 				referenceNorthing,
 				targetNorthing,
