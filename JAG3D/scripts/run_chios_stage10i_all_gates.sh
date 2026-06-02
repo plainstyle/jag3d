@@ -57,6 +57,7 @@ javac \
     JAG3D/src/${CHIOS_PKG}/ChiosVPW300ConfigurationResourceTest.java \
     JAG3D/src/${CHIOS_PKG}/ChiosGuiCommandBindingAndLaunchTest.java \
     JAG3D/src/${CHIOS_PKG}/ChiosStage10IManualValidationPackTest.java \
+    JAG3D/src/${CHIOS_PKG}/ChiosGuiManualValidationPackageTest.java \
     JAG3D/src/org/applied_geodesy/jag3d/JAG3DApp.java \
     JAG3D/src/org/applied_geodesy/jag3d/ui/chios/ChiosResultDisplayPane.java \
     JAG3D/src/org/applied_geodesy/jag3d/ui/chios/ChiosGuiWorkflowController.java \
@@ -95,6 +96,7 @@ GATES=(
     "ChiosVPW300ConfigurationResourceTest"
     "ChiosGuiCommandBindingAndLaunchTest"
     "ChiosStage10IManualValidationPackTest"
+    "ChiosGuiManualValidationPackageTest"
 )
 
 FAILED=0
