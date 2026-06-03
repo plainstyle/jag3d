@@ -57,6 +57,11 @@ public final class ChiosReadWriteAdapterWorkflowService {
 		if (alignments == null)
 			throw new IllegalArgumentException("CHIOS alignments must not be null");
 
+		// Stage 13C: reject unsupported alignment types before any network inspection
+		// so that a circular arc configuration can never reach the straight-line-only
+		// solver, produce a misleading result sidecar, or mutate the raw network.
+		ChiosAlignmentCapability.requireAdjustmentSupport(alignments);
+
 		ChiosStraightProjectSpec spec =
 				new ChiosReadOnlyNetworkAdapter(alignments).inspect(rawNetwork);
 		if (spec.getDynamicPoints().isEmpty())
