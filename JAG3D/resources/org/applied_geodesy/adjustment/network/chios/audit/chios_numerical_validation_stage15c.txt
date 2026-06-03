@@ -1,0 +1,154 @@
+CHIOS_STAGE15C_NUMERICAL_VALIDATION_EVIDENCE
+Stage: 15C
+Date: 2026-06-03
+Status: EVIDENCE RECORD — no new mathematics, no GUI enablement
+
+======================================================================
+SECTION 1: VPW300 STRAIGHT-LINE NUMERICAL EVIDENCE
+======================================================================
+
+VPW300_ANCHOR_EA = 266248.079
+VPW300_ANCHOR_NA = 295773.496
+VPW300_ANCHOR_EB = 265940.364
+VPW300_ANCHOR_NB = 296245.112
+
+VPW300_M_AL = (NA - NB) / (EA - EB) = -1.532638967876116
+  (computed at compile time from anchor coordinates in ChiosStraightProjectFactory)
+  Source: ChiosStraightProjectFactory.VPW300_M_AL
+
+VPW300_B_HAT = NA - M_AL * EA = 703835.676998 (approx; adjusted by solver)
+  Source: ChiosStraightProjectFactory.VPW300_B_HAT
+  Note: bHat is a nominal starting value; the adjusted bHat is recovered by
+        the JAG3D least-squares solver (BestFitLineIntercept parameter).
+  Tolerance: |adjusted_bHat - nominal_bHat| verified within SOLVE_TOL = 1.0e-4 m
+             (ChiosVPW300AdjustmentSolveTest perturbs bHat by +0.700 m and
+             recovers to within 1.0e-4 m after solve)
+
+STRAIGHT_LINE_SOLVE_TOLERANCE = 1.0e-4 m
+  (max |dx| at convergence checked against JAG3D convergence threshold)
+  Source: ChiosVPW300AdjustmentSolveTest.SOLVE_TOL
+
+JACOBIAN_X_NORTHING_CONVENTION = true
+  JAG3D X slot = Northing  (setX0 / getX0)
+  JAG3D Y slot = Easting   (setY0 / getY0)
+  Source: ChiosStraightProjectFactory, ChiosReadWriteAdapterWorkflowService
+  Gate: Stage 9B, Stage 10D
+
+EASTING_NORTHING_SWAP_DETECTION = true
+  Swapping JAG3D X (Northing) and Y (Easting) produces grossly wrong
+  Northing predictions (slope m_al applied to Northing-scale values ~296000)
+  and detectably wrong Jacobian structure.
+  Gate: Stage 9B ChiosReadOnlyNetworkAdapterTest
+
+BHAT_PARTIAL_DERIVATIVE_ZERO = true
+  d(chainage)/d(bHat) = 0 exactly (bHat cancels in same-group differences)
+  Source: ChiosChainageObservationModel, ChiosStraightProjectSpec
+
+======================================================================
+SECTION 2: CIRCULAR ARC NUMERICAL EVIDENCE
+======================================================================
+
+ARC_TEST_GEOMETRY_CENTER_E = 1000.0
+ARC_TEST_GEOMETRY_CENTER_N = 2000.0
+RADIUS = 100.0 m
+SWEEP = pi/2 rad = 1.5707963267948966 rad  (quarter arc, CCW from east)
+ARC_LENGTH = RADIUS * SWEEP = 157.07963267948966 m
+
+ARC_CHAINAGE_UNKNOWN = s_k  (per-epoch, arc-length from start monument, metres)
+  Chosen over arc angle because:
+  (a) pointAt(chainage, offset) accepts chainage directly
+  (b) d(chainage)/d(s_k) = 1 (trivial partial), vs d(chainage)/d(theta) = R
+  (c) chainage is physically measurable from field survey
+  Source: ChiosCircularArcDynamicModel, ChiosArcProjectFactory
+
+ARC_RADIAL_OFFSET_UNKNOWN = d  (shared group unknown, metres)
+  Signed offset from nominal arc radius: rho = R - dir * d
+  positive d = outward (when dir = CCW)
+  Source: ChiosArcRadialOffset, ChiosCircularArcDynamicModel
+
+ARC_DERIVED_COORDINATES:
+  theta = alpha0 + dir * s_k / R
+  rho   = R - dir * d
+  E     = Ec + rho * cos(theta)
+  N     = Nc + rho * sin(theta)
+
+ARC_COORDINATE_PARTIALS:
+  dE/ds = -dir * rho * sin(theta) / R
+  dN/ds = +dir * rho * cos(theta) / R
+  dE/dd = -dir * cos(theta)
+  dN/dd = -dir * sin(theta)
+  Source: ChiosCircularArcDynamicModel.partialWrtChainage/partialWrtOffset
+
+======================================================================
+SECTION 3: DERIVATIVE FINITE-DIFFERENCE TOLERANCES
+======================================================================
+
+FD_STEP_H = 1.0e-6 m  (central finite-difference step)
+DERIVATIVE_TOLERANCE_ATOL = 1.0e-9
+DERIVATIVE_TOLERANCE_RTOL = 1.0e-5
+  (analytical vs central-FD agreement tolerance)
+  Source: ChiosCircularArcDynamicParameterisationTest
+          ChiosCircularArcObservationJacobianTest
+
+DIRECTION_WRTD_ZERO_FD_NOISE = ~2.0e-9
+  For two arc dynamic points sharing the same ChiosArcRadialOffset,
+  d(direction)/d(d_shared) = 0 analytically (direction is scale-invariant).
+  FD noise at this zero partial arises from cancellation in E2-E1 with
+  coordinates of order ~1000 m.
+  Source: ChiosCircularArcObservationJacobianTest.testSection8_cancelsCombines
+
+======================================================================
+SECTION 4: WRITEBACK TOLERANCES
+======================================================================
+
+WRITEBACK_TOLERANCE = 1.0e-4 m  (SOLVE_TOL)
+  Applied to: adjusted Easting and derived Northing of arc dynamic points
+  after production backend writeback with explicit guard.
+  Source: ChiosCircularArcBackendProductionWriteBackGuardTest.SOLVE_TOL
+
+PRODUCTION_GUARD_REQUIRED = ProductionWriteBackGuard.PRODUCTION_BACKEND_CONFIRMED
+  null guard rejected before any network inspection or mutation.
+  Source: ChiosCircularArcBackendProductionWorkflowService
+
+X0_Y0_CONSISTENCY_VERIFIED = true
+  setX0(northing) and setX(northing) remain consistent after writeback.
+  setY0(easting)  and setY(easting)  remain consistent after writeback.
+  Gate: ChiosCircularArcBackendProductionWriteBackGuardTest Section 7
+
+======================================================================
+SECTION 5: GUI WRITEBACK STATUS
+======================================================================
+
+CIRCULAR_ARC_GUI_WRITEBACK = DISABLED
+  ChiosAlignmentCapability.supportsWriteback(arc)      = false
+  ChiosAlignmentCapability.supportsLiveAdjustment(arc) = false
+  No production GUI source calls ChiosCircularArcBackendProductionWorkflowService.
+  Gate: ChiosStage15CNumericalValidationPackTest Section 20
+
+STRAIGHT_LINE_GUI_WRITEBACK = SUPPORTED
+  ChiosAlignmentCapability.supportsWriteback(straight)      = true
+  ChiosAlignmentCapability.supportsLiveAdjustment(straight) = true
+
+CLOTHOID = NOT_IMPLEMENTED
+EQUATION_ALIGNMENT = NOT_IMPLEMENTED
+
+======================================================================
+SECTION 6: EXTERNAL VALIDATION STATUS
+======================================================================
+
+EXTERNAL_EXCEL_VALIDATION = NOT_DONE
+  No independent Excel spreadsheet or external solver comparison has been
+  completed for the circular arc preview.
+  This is a separate sign-off item and must be completed before production
+  arc writeback is enabled.
+
+PANOS_THEORY_SIGNOFF = PENDING
+  See STAGE15B_PANOS_REVIEW_CHECKLIST.md for items requiring Panos confirmation.
+
+FIELD_DATA_VALIDATION = NOT_DONE
+  No real VPW300 arc survey data has been compared against the circular arc
+  preview.  Stage 15C validates mathematical correctness only.
+
+======================================================================
+END OF CHIOS STAGE 15C NUMERICAL VALIDATION EVIDENCE
+======================================================================
