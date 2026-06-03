@@ -65,6 +65,7 @@ public final class ChiosCircularArcPreviewService {
 					"Circular arc preview did not converge: " + state);
 
 		// Collect results from the arc model.  No raw network is touched here.
+		String alignmentId = project.getArc().getAlignmentName();
 		double sharedOffset = project.getOffsetParam().getValue();
 		List<ChiosArcPreviewResult.ArcPointPreviewResult> pointResults =
 				new ArrayList<ChiosArcPreviewResult.ArcPointPreviewResult>();
@@ -80,6 +81,6 @@ public final class ChiosCircularArcPreviewService {
 					model.getDerivedNorthing()));
 		}
 
-		return new ChiosArcPreviewResult(converged, sharedOffset, pointResults);
+		return new ChiosArcPreviewResult(converged, alignmentId, sharedOffset, pointResults);
 	}
 }

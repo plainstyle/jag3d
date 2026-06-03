@@ -1,9 +1,12 @@
 /***********************************************************************
- * CHIOS Stage 14D: immutable result container for a circular arc preview.
+ * CHIOS Stage 14D/14E: immutable result container for a circular arc preview.
  *
  * Holds all information needed to inspect a converged circular arc
  * preview without touching or referencing any raw JAG3D network object.
  * No writeback path is attached to this result; it is preview-only.
+ *
+ * Stage 14E adds alignmentId so the backend sandbox writeback service can
+ * verify the result was produced for the expected alignment before writing.
  ***********************************************************************/
 package org.applied_geodesy.adjustment.network.chios;
 
@@ -14,14 +17,17 @@ import java.util.List;
 public final class ChiosArcPreviewResult {
 
 	private final boolean converged;
+	private final String alignmentId;
 	private final double sharedRadialOffset;
 	private final List<ArcPointPreviewResult> pointResults;
 
 	ChiosArcPreviewResult(
 			boolean converged,
+			String alignmentId,
 			double sharedRadialOffset,
 			List<ArcPointPreviewResult> pointResults) {
 		this.converged = converged;
+		this.alignmentId = alignmentId;
 		this.sharedRadialOffset = sharedRadialOffset;
 		this.pointResults = Collections.unmodifiableList(
 				new ArrayList<ArcPointPreviewResult>(pointResults));
@@ -30,6 +36,15 @@ public final class ChiosArcPreviewResult {
 	/** True if the arc adjustment converged (ERROR_FREE_ESTIMATION). */
 	public boolean isConverged() {
 		return this.converged;
+	}
+
+	/**
+	 * Alignment name that produced this result (from ChiosCircularArcAlignment).
+	 * Used by ChiosCircularArcWriteBackService to verify the correct result
+	 * is applied to the correct target before any mutation occurs.
+	 */
+	public String getAlignmentId() {
+		return this.alignmentId;
 	}
 
 	/** Adjusted shared radial offset d (metres from nominal arc). */
@@ -108,7 +123,7 @@ public final class ChiosArcPreviewResult {
 	@Override
 	public String toString() {
 		return String.format(
-				"ChiosArcPreviewResult{converged=%b, radialOffset=%.6f, points=%d}",
-				this.converged, this.sharedRadialOffset, this.pointResults.size());
+				"ChiosArcPreviewResult{converged=%b, alignmentId=%s, radialOffset=%.6f, points=%d}",
+				this.converged, this.alignmentId, this.sharedRadialOffset, this.pointResults.size());
 	}
 }
