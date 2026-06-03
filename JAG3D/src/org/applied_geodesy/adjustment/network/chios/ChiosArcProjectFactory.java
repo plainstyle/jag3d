@@ -685,4 +685,18 @@ public final class ChiosArcProjectFactory {
             offsetParam.setObservation(o);
         }
     }
+
+    /**
+     * Package-private factory entry point for the raw-network preview adapter.
+     * Constructs an ArcProject from externally assembled components.
+     * Only for use within the chios package.
+     */
+    static ArcProject buildFromComponents(
+            ChiosCircularArcAlignment arc,
+            List<Point2D> stablePoints,
+            List<ArcDynamicPoint2D> dynamicPoints,
+            BestFitLineIntercept offsetParam,
+            NetworkAdjustment network) {
+        return new ArcProject(network, stablePoints, dynamicPoints, offsetParam, arc);
+    }
 }
