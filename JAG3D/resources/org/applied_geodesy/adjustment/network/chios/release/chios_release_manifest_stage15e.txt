@@ -1,0 +1,104 @@
+CHIOS Release Manifest — Stage 15E
+===================================
+
+STAGE           = 15E
+DATE            = 2026-06-03
+STATUS          = BUILD AND RELEASE PACKAGING
+
+EXPECTED_TAG    = chios-stage15e-build-release-packaging-pass
+GATE_COUNT      = 48
+EXPECTED_OUTPUT = ALL 48 CHIOS GATES PASSED
+
+---
+
+Coordinate Convention
+---------------------
+JAG3D X = Northing  (first coordinate in JAG3D project files)
+JAG3D Y = Easting   (second coordinate in JAG3D project files)
+CHIOS model: N = m_al * E + b  (Easting free, Northing derived)
+Coordinate axes must NOT be swapped at any integration boundary.
+
+---
+
+Stage Artefact Paths
+--------------------
+
+Stage 15A technical audit:
+  File : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15A_TECHNICAL_AUDIT.md
+  Resource: /org/applied_geodesy/adjustment/network/chios/audit/STAGE15A_TECHNICAL_AUDIT.md
+
+Stage 15B Panos theory reconciliation:
+  File : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15B_PANOS_THEORY_RECONCILIATION.md
+  Resource: /org/applied_geodesy/adjustment/network/chios/audit/STAGE15B_PANOS_THEORY_RECONCILIATION.md
+  Checklist: JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15B_PANOS_REVIEW_CHECKLIST.md
+
+Stage 15C numerical validation:
+  File : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15C_NUMERICAL_VALIDATION.md
+  Resource: /org/applied_geodesy/adjustment/network/chios/audit/STAGE15C_NUMERICAL_VALIDATION.md
+  Evidence: JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/chios_numerical_validation_stage15c.txt
+
+Stage 15D demonstration guide:
+  File : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/demo/STAGE15D_CHIOS_DEMO_GUIDE.md
+  Resource: /org/applied_geodesy/adjustment/network/chios/demo/STAGE15D_CHIOS_DEMO_GUIDE.md
+  Script: JAG3D/resources/org/applied_geodesy/adjustment/network/chios/demo/STAGE15D_DEMO_SCRIPT.md
+  Expected outputs: JAG3D/resources/org/applied_geodesy/adjustment/network/chios/demo/chios_demo_expected_outputs_stage15d.txt
+
+Stage 15E release package:
+  README   : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/release/STAGE15E_RELEASE_README.md
+  Manifest : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/release/chios_release_manifest_stage15e.txt
+  Helper   : JAG3D/scripts/chios_stage15e_release_pack.sh
+  Smoke    : JAG3D/scripts/chios_stage15e_smoke_test.sh
+  Runner   : JAG3D/scripts/run_chios_stage15e_all_gates.sh
+
+---
+
+VPW300 Artefacts
+----------------
+VPW300 config  : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/VPW300_chios_config.chios
+VPW300 fixture : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/vpw300_fixture.csv
+
+---
+
+Disabled Capabilities
+---------------------
+CIRCULAR ARC GUI WRITEBACK : DISABLED
+  ChiosAlignmentCapability.supportsWriteback(arc)      = false
+  ChiosAlignmentCapability.supportsLiveAdjustment(arc) = false
+  Reason: pending Panos theory sign-off and external Excel/manual validation.
+
+CLOTHOID                   : NOT IMPLEMENTED
+  No clothoid alignment type exists in the CHIOS codebase at Stage 15E.
+
+EQUATION ALIGNMENT         : NOT IMPLEMENTED
+  No equation alignment type exists in the CHIOS codebase at Stage 15E.
+
+IMPLICIT VPW300 FALLBACK   : PROHIBITED
+  Circular arc alignment must never silently fall back to VPW300 parameters.
+
+---
+
+Supported Capabilities
+----------------------
+STRAIGHT-LINE PRODUCTION WRITEBACK : SUPPORTED
+  ChiosAlignmentCapability.supportsWriteback(straight)      = true
+  ChiosAlignmentCapability.supportsLiveAdjustment(straight) = true
+
+CIRCULAR ARC BACKEND PRODUCTION WRITEBACK : GUARDED
+  Requires explicit ProductionWriteBackGuard.PRODUCTION_BACKEND_CONFIRMED.
+  Not exposed through the GUI workflow.
+
+---
+
+Pending Sign-Off Items
+----------------------
+EXTERNAL_EXCEL_MANUAL_VALIDATION : PENDING
+  External Excel/manual validation of the circular arc preview result has NOT
+  been completed.  This is a SEPARATE sign-off item from Stage 15E gates.
+
+---
+
+Not a Generic SaaS or Universal Viaduct Product
+------------------------------------------------
+This CHIOS MVP is purpose-built for the VPW300 viaduct case.  It is not yet
+a generic SaaS or universal viaduct alignment product.  Stage 15E does not
+constitute a general-purpose release.
