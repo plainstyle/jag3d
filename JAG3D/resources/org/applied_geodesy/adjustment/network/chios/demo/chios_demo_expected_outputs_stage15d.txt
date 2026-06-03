@@ -1,0 +1,122 @@
+CHIOS_DEMO_EXPECTED_OUTPUTS_STAGE15D
+Stage: 15D
+Date: 2026-06-03
+Status: DEMONSTRATION PACKAGE — no new mathematics, no GUI arc writeback
+
+======================================================================
+SECTION 1: GATE COUNT
+======================================================================
+
+GATE_COUNT = 47
+  (46 gates from Stage 15C + 1 new gate ChiosStage15DDemonstrationPackageTest)
+
+Expected final line from run_chios_stage15d_all_gates.sh:
+  ALL 47 CHIOS GATES PASSED
+
+======================================================================
+SECTION 2: CAPABILITY STATUS
+======================================================================
+
+STRAIGHT_LINE_VPW300_WORKFLOW = SUPPORTED
+  ChiosAlignmentCapability.supportsWriteback(straight)      = true
+  ChiosAlignmentCapability.supportsLiveAdjustment(straight) = true
+  GUI preview:    SUPPORTED
+  GUI writeback:  SUPPORTED
+  Expected gate:  ChiosReadWriteAdapterWorkflowTest PASSED
+
+CIRCULAR_ARC_BACKEND_GUARDED_WORKFLOW = SUPPORTED_WITH_GUARD
+  Guard: ProductionWriteBackGuard.PRODUCTION_BACKEND_CONFIRMED
+  GUI writeback:  DISABLED
+  Expected gate:  ChiosCircularArcBackendProductionWriteBackGuardTest PASSED
+
+CIRCULAR_ARC_GUI_WRITEBACK = DISABLED
+  ChiosAlignmentCapability.supportsWriteback(arc)      = false
+  ChiosAlignmentCapability.supportsLiveAdjustment(arc) = false
+  Reason: pending Panos theory sign-off and external Excel/manual validation.
+  Gate:   ChiosStage15DDemonstrationPackageTest Section 17/18/19 PASSED
+
+CLOTHOID = NOT_IMPLEMENTED
+EQUATION_ALIGNMENT = NOT_IMPLEMENTED
+IMPLICIT_VPW300_FALLBACK = PROHIBITED
+
+======================================================================
+SECTION 3: COORDINATE CONVENTION
+======================================================================
+
+CONVENTION: JAG3D X = Northing
+CONVENTION: JAG3D Y = Easting
+
+In every Point2D constructor:  new Point2D(name, northing, easting)
+In every writeback:  setX0(northing)  and  setY0(easting)
+
+This convention is a deliberate CHIOS-specific invariant.
+It is enforced in every writeback service (straight-line and arc backend)
+and tested in Stage 9B, Stage 10D, Stage 14E, Stage 14G, Stage 14H.
+
+======================================================================
+SECTION 4: VPW300 EXPECTED OUTPUTS
+======================================================================
+
+After CHIOS preview and writeback on the vpw300_validation project:
+
+Dynamic point VPW300(4,N,589):
+  JAG3D X (Northing) = m_al * E_589 + bHat  (derived, straight-line model)
+  JAG3D Y (Easting)  = 266198.000 ± SOLVE_TOL  (adjusted)
+
+Dynamic point VPW300(4,N,612):
+  JAG3D X (Northing) = m_al * E_612 + bHat  (derived, straight-line model)
+  JAG3D Y (Easting)  = 266030.000 ± SOLVE_TOL  (adjusted)
+
+SOLVE_TOL = 1.0e-4 m
+
+Stable/reference points VPW300-A and VPW300-B: UNCHANGED after writeback.
+
+VPW300 alignment parameters (from VPW300_chios_config.chios):
+  malSlope  = -1.5326389678761156
+  intercept = 703835.6769975584
+
+======================================================================
+SECTION 5: CIRCULAR ARC EXPECTED GATE OUTPUTS
+======================================================================
+
+Test geometry (synthetic, not real VPW300 arc data):
+  CENTER_E = 1000.0 m
+  CENTER_N = 2000.0 m
+  RADIUS   = 100.0 m
+  SWEEP    = pi/2 rad  (quarter arc, CCW from east)
+  ARC_LENGTH = 157.079633 m
+
+Expected gate sections PASSED in ChiosCircularArcBackendProductionWriteBackGuardTest:
+  Section 1:  Straight-line VPW300 production preview still succeeds
+  Section 2:  Straight-line VPW300 production writeback still succeeds
+  Section 3:  Circular arc raw-network preview succeeds
+  Section 4:  Production backend writeback rejected without explicit guard
+  Section 5:  Production backend writeback succeeds with explicit guard
+  Section 6:  Dynamic arc points receive JAG3D X = Northing and Y = Easting
+  Section 7:  X0/Y0 updated consistently with X/Y
+  Section 8:  Stable/reference points remain unchanged after production writeback
+  Section 9:  Ordinary observations remain unchanged after production writeback
+  Section 10: Wrong alignment id rejects with no mutation
+  Section 11: Missing dynamic point rejects with no mutation
+  Section 12: Stale (non-converged) preview rejects with no mutation
+  Section 13: Failed (null) preview rejects with no mutation
+  Section 14: Unsupported observation layout rejects with no mutation
+  Section 15: Circular arc GUI writeback remains disabled
+  Section 16: No implicit VPW300 fallback is introduced
+
+======================================================================
+SECTION 6: EXTERNAL VALIDATION STATUS
+======================================================================
+
+EXTERNAL_EXCEL_VALIDATION = NOT_DONE
+  This is a SEPARATE sign-off item.
+  Stage 15D does not constitute an Excel/manual validation.
+
+PANOS_THEORY_SIGNOFF = PENDING
+  See STAGE15B_PANOS_REVIEW_CHECKLIST.md.
+
+FIELD_DATA_VALIDATION = NOT_DONE
+
+======================================================================
+END OF CHIOS STAGE 15D DEMONSTRATION EXPECTED OUTPUTS
+======================================================================
