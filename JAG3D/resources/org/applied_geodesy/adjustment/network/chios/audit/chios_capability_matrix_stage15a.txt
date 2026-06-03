@@ -1,0 +1,39 @@
+# CHIOS Capability Matrix — Stage 15A
+# Machine-readable capability summary.
+# Format: CAPABILITY: <name> = <status>
+# Status values: SUPPORTED | DISABLED | NOT_IMPLEMENTED | PROHIBITED | REQUIRES_EXPLICIT_GUARD
+
+# --- Straight-line (ChiosStraightProjectSpec.AlignmentParameters) ---
+CAPABILITY: straight-line configuration = SUPPORTED
+CAPABILITY: straight-line geometry = SUPPORTED
+CAPABILITY: straight-line preview = SUPPORTED
+CAPABILITY: straight-line writeback = SUPPORTED
+CAPABILITY: straight-line GUI workflow = SUPPORTED
+
+# --- Circular arc (ChiosCircularArcAlignment) ---
+CAPABILITY: circular-arc configuration = SUPPORTED
+CAPABILITY: circular-arc geometry = SUPPORTED
+CAPABILITY: circular-arc raw preview = SUPPORTED
+CAPABILITY: circular-arc sandbox writeback = SUPPORTED
+CAPABILITY: circular-arc backend production writeback = REQUIRES_EXPLICIT_GUARD
+CAPABILITY: circular-arc GUI writeback = DISABLED
+CAPABILITY: circular-arc live adjustment = DISABLED
+
+# --- Clothoid ---
+CAPABILITY: clothoid = NOT_IMPLEMENTED
+
+# --- Equation alignment ---
+CAPABILITY: equation alignment = NOT_IMPLEMENTED
+
+# --- Safety constraints ---
+CAPABILITY: implicit VPW300 fallback = PROHIBITED
+CAPABILITY: clothoid writeback = PROHIBITED
+CAPABILITY: arc GUI writeback = PROHIBITED
+
+# --- Guard requirements ---
+GUARD: circular-arc backend production writeback requires ProductionWriteBackGuard.PRODUCTION_BACKEND_CONFIRMED
+GUARD: circular-arc sandbox writeback requires TargetMode.SANDBOX
+
+# --- JAG3D coordinate convention ---
+CONVENTION: JAG3D X = Northing
+CONVENTION: JAG3D Y = Easting
