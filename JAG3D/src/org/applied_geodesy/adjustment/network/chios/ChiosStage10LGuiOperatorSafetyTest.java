@@ -156,15 +156,15 @@ public class ChiosStage10LGuiOperatorSafetyTest {
 		String confirmation =
 				ChiosGuiWorkflowController.buildWritebackConfirmationMessage(model.getRows().size());
 		checkContains("confirmation states dynamic-only scope", confirmation,
-				"Only " + model.getRows().size() + " dynamic CHIOS point(s)");
+				"Only " + model.getRows().size() + " dynamic Pyrichios point(s)");
 		checkContains("confirmation protects stable/reference points", confirmation,
 				"Stable/reference points will not be altered");
 		checkContains("confirmation states JAG3D X convention", confirmation,
 				"JAG3D X = Northing");
 		checkContains("confirmation states JAG3D Y convention", confirmation,
 				"JAG3D Y = Easting");
-		checkContains("confirmation protects non-CHIOS observations", confirmation,
-				"Ordinary non-CHIOS observations remain unchanged");
+		checkContains("confirmation protects non-Pyrichios observations", confirmation,
+				"Ordinary non-Pyrichios observations remain unchanged");
 		checkContains("confirmation instructs save after writeback", confirmation,
 				"Save the JAG3D project after writeback");
 

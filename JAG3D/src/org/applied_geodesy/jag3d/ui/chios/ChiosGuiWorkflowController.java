@@ -49,7 +49,7 @@ import javafx.stage.FileChooser.ExtensionFilter;
 
 public final class ChiosGuiWorkflowController {
 	private static final ChiosGuiWorkflowController INSTANCE = new ChiosGuiWorkflowController();
-	private static final String NO_CONFIGURATION_STATUS = "No CHIOS project configuration loaded.";
+	private static final String NO_CONFIGURATION_STATUS = "No Pyrichios configuration loaded.";
 
 	private final ChiosGuiWorkflowService workflowService = new ChiosGuiWorkflowService();
 	private final I18N i18n = I18N.getInstance();
@@ -96,10 +96,10 @@ public final class ChiosGuiWorkflowController {
 	public void loadConfigurationFromFileChooser() {
 		File selectedFile = DefaultFileChooser.showOpenDialog(
 				null,
-				this.i18n.getString("ChiosGuiWorkflowController.filechooser.config.title", "Load CHIOS project configuration"),
+				this.i18n.getString("ChiosGuiWorkflowController.filechooser.config.title", "Load Pyrichios project configuration"),
 				null,
 				new ExtensionFilter(
-						this.i18n.getString("ChiosGuiWorkflowController.extension.config", "CHIOS project configuration"),
+						this.i18n.getString("ChiosGuiWorkflowController.extension.config", "Pyrichios project configuration"),
 						"*.chios", "*.cfg", "*.txt"),
 				new ExtensionFilter(
 						this.i18n.getString("ChiosGuiWorkflowController.extension.all", "All files"),
@@ -109,16 +109,18 @@ public final class ChiosGuiWorkflowController {
 
 		try {
 			this.loadConfiguration(selectedFile.toPath());
+			UIGlobalResultPaneBuilder.getInstance().setChiosResultModel(
+					ChiosGuiResultTableModel.configurationLoaded(this.getConfigurationStatusText()));
 			OptionDialog.showInformationDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.config.loaded.title", "CHIOS configuration"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.config.loaded.header", "CHIOS configuration loaded"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.config.loaded.title", "Pyrichios configuration"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.config.loaded.header", "Pyrichios configuration loaded"),
 					this.getConfigurationStatusText());
 		}
 		catch (Exception e) {
 			OptionDialog.showThrowableDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.title", "CHIOS configuration failed"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.header", "CHIOS configuration could not be loaded"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.message", "The current CHIOS configuration was not changed."),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.title", "Pyrichios configuration failed"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.header", "Pyrichios configuration could not be loaded"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.config.message", "The current Pyrichios configuration was not changed."),
 					e);
 		}
 	}
@@ -161,7 +163,7 @@ public final class ChiosGuiWorkflowController {
 			NetworkAdjustment rawNetwork,
 			boolean displayResult) {
 		if (this.currentConfiguration == null)
-			throw new IllegalStateException("Load a CHIOS project configuration before running CHIOS preview");
+			throw new IllegalStateException("Load a Pyrichios configuration before running Pyrichios preview");
 		return this.previewWithConfiguration(rawNetwork, this.currentConfiguration, displayResult);
 	}
 
@@ -170,17 +172,17 @@ public final class ChiosGuiWorkflowController {
 			SQLAdjustmentManager adjustmentManager = SQLManager.getInstance().getAdjustmentManager();
 			if (adjustmentManager == null) {
 				OptionDialog.showWarningDialog(
-						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_project.title", "CHIOS workflow"),
+						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_project.title", "Pyrichios workflow"),
 						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_project.header", "No open project"),
-						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_project.message", "Open a JAG3D project before running CHIOS."));
+						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_project.message", "Open a JAG3D project before running Pyrichios preview."));
 				return;
 			}
 
 			if (this.currentConfiguration == null) {
 				OptionDialog.showWarningDialog(
-						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.title", "CHIOS workflow"),
-						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.header", "No CHIOS configuration"),
-						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.message", "Load a CHIOS project configuration before running CHIOS preview."));
+						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.title", "Pyrichios workflow"),
+						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.header", "No Pyrichios configuration"),
+						this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.message", "Load a Pyrichios configuration before running Pyrichios preview."));
 				return;
 			}
 
@@ -188,15 +190,15 @@ public final class ChiosGuiWorkflowController {
 			this.previewWithLoadedConfiguration(rawNetwork, true);
 
 			OptionDialog.showInformationDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.preview.title", "CHIOS preview"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.preview.header", "CHIOS preview finished"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.preview.message", "The CHIOS result table has been updated. Use CHIOS writeback to apply adjusted coordinates to the loaded raw network."));
+					this.i18n.getString("ChiosGuiWorkflowController.message.preview.title", "Pyrichios preview"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.preview.header", "Pyrichios preview finished"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.preview.message", "The Pyrichios trajectory result table has been updated. Use Write back Pyrichios coordinates to apply adjusted coordinates to the loaded raw network."));
 		}
 		catch (Exception e) {
 			OptionDialog.showThrowableDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.preview.title", "CHIOS preview failed"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.preview.header", "CHIOS workflow could not complete"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.preview.message", "No CHIOS coordinates were written to the raw network."),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.preview.title", "Pyrichios preview failed"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.preview.header", "Pyrichios workflow could not complete"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.preview.message", "No Pyrichios coordinates were written to the raw network. No raw network mutation occurred."),
 					e);
 		}
 	}
@@ -216,12 +218,12 @@ public final class ChiosGuiWorkflowController {
 	 */
 	public static String buildWritebackConfirmationMessage(int dynamicPointCount) {
 		return String.format(
-				"Writes adjusted CHIOS coordinates back to the native JAG3D project.\n" +
-				"Only %d dynamic CHIOS point(s) will be updated.\n" +
+				"Writes adjusted Pyrichios coordinates back to the native JAG3D project.\n" +
+				"Only %d dynamic Pyrichios point(s) will be updated.\n" +
 				"Stable/reference points will not be altered.\n" +
-				"JAG3D X = Northing  (derived from the straight-line model)\n" +
-				"JAG3D Y = Easting   (from the CHIOS adjustment)\n" +
-				"Ordinary non-CHIOS observations remain unchanged.\n" +
+				"JAG3D X = Northing  (derived from the Pyrichios straight-line model)\n" +
+				"JAG3D Y = Easting   (from the Pyrichios adjustment)\n" +
+				"Ordinary non-Pyrichios observations remain unchanged.\n" +
 				"Save the JAG3D project after writeback to persist these coordinates.",
 				dynamicPointCount);
 	}
@@ -241,24 +243,24 @@ public final class ChiosGuiWorkflowController {
 	public void confirmAndWriteBackPendingResult() {
 		if (this.currentConfiguration == null) {
 			OptionDialog.showWarningDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.title", "CHIOS workflow"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.header", "No CHIOS configuration"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.writeback.message", "Load a CHIOS project configuration before running CHIOS writeback."));
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.title", "Pyrichios workflow"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.header", "No Pyrichios configuration"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_config.writeback.message", "Load a Pyrichios configuration before running Pyrichios writeback."));
 			return;
 		}
 
 		if (!this.workflowService.hasPendingWriteBack()) {
 			OptionDialog.showWarningDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.title", "CHIOS writeback"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.header", "No CHIOS preview result"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.message", "Run CHIOS preview before writing adjusted coordinates."));
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.title", "Pyrichios writeback"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.header", "No Pyrichios preview result"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.warning.no_preview.message", "Run Pyrichios preview before writing adjusted coordinates."));
 			return;
 		}
 
 		ChiosGuiResultTableModel model = this.workflowService.getResultModel();
 		Optional<ButtonType> confirmation = OptionDialog.showConfirmationDialog(
-				this.i18n.getString("ChiosGuiWorkflowController.message.confirm.title", "CHIOS writeback"),
-				this.i18n.getString("ChiosGuiWorkflowController.message.confirm.header", "Write adjusted CHIOS coordinates?"),
+				this.i18n.getString("ChiosGuiWorkflowController.message.confirm.title", "Pyrichios writeback"),
+				this.i18n.getString("ChiosGuiWorkflowController.message.confirm.header", "Write adjusted Pyrichios coordinates?"),
 				buildWritebackConfirmationMessage(model.getRows().size()));
 		if (!confirmation.isPresent() || confirmation.get() != ButtonType.OK)
 			return;
@@ -266,15 +268,15 @@ public final class ChiosGuiWorkflowController {
 		try {
 			this.writeBackPendingResultWithLoadedConfiguration();
 			OptionDialog.showInformationDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.title", "CHIOS writeback"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.header", "CHIOS writeback finished"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.message", "Adjusted CHIOS coordinates were written to dynamic raw points only."));
+					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.title", "Pyrichios writeback"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.header", "Pyrichios writeback finished"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.writeback.message", "Adjusted Pyrichios coordinates were written to dynamic Pyrichios points only."));
 		}
 		catch (RuntimeException e) {
 			OptionDialog.showThrowableDialog(
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.writeback.title", "CHIOS writeback failed"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.writeback.header", "Adjusted CHIOS coordinates were not applied"),
-					this.i18n.getString("ChiosGuiWorkflowController.message.error.writeback.message", "The raw network was restored to its pre-writeback state."),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.writeback.title", "Pyrichios writeback failed"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.writeback.header", "Adjusted Pyrichios coordinates were not applied"),
+					this.i18n.getString("ChiosGuiWorkflowController.message.error.writeback.message", "The raw network was restored to its pre-writeback state. No raw network mutation occurred."),
 					e);
 		}
 	}
@@ -285,7 +287,7 @@ public final class ChiosGuiWorkflowController {
 
 	public void writeBackPendingResultWithLoadedConfiguration() {
 		if (this.currentConfiguration == null)
-			throw new IllegalStateException("Load a CHIOS project configuration before running CHIOS writeback");
+			throw new IllegalStateException("Load a Pyrichios configuration before running Pyrichios writeback");
 		this.writeBackPendingResult();
 	}
 
@@ -299,7 +301,7 @@ public final class ChiosGuiWorkflowController {
 
 	private String formatLoadedConfigurationStatus(ChiosProjectConfiguration configuration) {
 		return String.format(
-				this.i18n.getString("ChiosGuiWorkflowController.message.config.status.loaded", "Loaded CHIOS project configuration with alignment(s): %s"),
+				this.i18n.getString("ChiosGuiWorkflowController.message.config.status.loaded", "Loaded Pyrichios configuration with alignment(s): %s"),
 				this.joinAlignmentNames(configuration));
 	}
 

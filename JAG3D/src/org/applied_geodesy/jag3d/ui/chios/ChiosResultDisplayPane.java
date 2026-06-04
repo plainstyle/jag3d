@@ -63,7 +63,7 @@ public final class ChiosResultDisplayPane extends BorderPane {
 	}
 
 	private void init() {
-		Label titleLabel = new Label("CHIOS results (read-only)");
+		Label titleLabel = new Label("Pyrichios trajectory results");
 		Label conventionLabel = new Label(ChiosGuiResultTableModel.CONVENTION_LABEL);
 		VBox header = new VBox(4, titleLabel, conventionLabel, this.stateLabel);
 		header.setPadding(new Insets(8, 8, 6, 8));
@@ -120,7 +120,8 @@ public final class ChiosResultDisplayPane extends BorderPane {
 				return row.getMovement();
 			}
 		}, 105.0));
-		this.table.getColumns().add(doubleColumn("Shared bHat / intercept", new DoubleValue() {
+		// TODO Stage 17B: move to advanced/internal column group or hide by default.
+		this.table.getColumns().add(doubleColumn("Shared alignment parameter", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getSharedBHatIntercept());
 			}

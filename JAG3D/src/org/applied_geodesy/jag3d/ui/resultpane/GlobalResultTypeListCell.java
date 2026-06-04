@@ -51,7 +51,7 @@ public class GlobalResultTypeListCell extends ListCell<Node> {
 		case RESIDUAL_SIGN_DISTRIBUTION:
 			return i18n.getString("GlobalResultTableListCell.residual_sign_distribution.label", "Sign distribution analysis");
 		case CHIOS_RESULT:
-			return i18n.getString("GlobalResultTableListCell.chios_result.label", "CHIOS results");
+			return i18n.getString("GlobalResultTableListCell.chios_result.label", "Pyrichios trajectory results");
 		}
 		return null;
 	}

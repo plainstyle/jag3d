@@ -23,10 +23,11 @@ import java.util.List;
 
 public final class ChiosGuiResultTableModel {
 	public static final String CONVENTION_LABEL   = "JAG3D X = Northing, JAG3D Y = Easting";
-	public static final String EMPTY_MESSAGE      = "No persisted CHIOS result is available.";
-	public static final String ERROR_MESSAGE      = "CHIOS result data could not be read.";
-	public static final String STALE_MESSAGE      = "CHIOS preview result is stale. Run CHIOS preview again before writeback.";
-	public static final String COMMITTED_MESSAGE  = "CHIOS writeback committed. Dynamic CHIOS points updated (JAG3D X = Northing, JAG3D Y = Easting).";
+	public static final String EMPTY_MESSAGE      = "No Pyrichios trajectory result is available.";
+	public static final String ERROR_MESSAGE      = "Pyrichios result data could not be read.";
+	public static final String READY_MESSAGE      = "Pyrichios trajectory result ready. Writeback not yet applied.";
+	public static final String STALE_MESSAGE      = "Pyrichios trajectory result is stale. Run CHIOS preview again before writeback.";
+	public static final String COMMITTED_MESSAGE  = "Pyrichios writeback committed. Dynamic Pyrichios points updated (JAG3D X = Northing, JAG3D Y = Easting).";
 
 	public enum State {
 		READY,
@@ -55,6 +56,14 @@ public final class ChiosGuiResultTableModel {
 		if (detail != null && !detail.trim().isEmpty())
 			message += " " + detail.trim();
 		return new ChiosGuiResultTableModel(State.ERROR, message, Collections.<Row>emptyList());
+	}
+
+	/** Creates a configuration-loaded model: no result yet, shows config banner. */
+	public static ChiosGuiResultTableModel configurationLoaded(String configDetail) {
+		String message = "Pyrichios configuration loaded." +
+				(configDetail != null && !configDetail.trim().isEmpty()
+						? " " + configDetail.trim() : "");
+		return new ChiosGuiResultTableModel(State.EMPTY, message, Collections.<Row>emptyList());
 	}
 
 	/** Creates a stale model: preview result is no longer valid for writeback. */
@@ -116,7 +125,7 @@ public final class ChiosGuiResultTableModel {
 
 		if (rows.isEmpty())
 			return empty();
-		return new ChiosGuiResultTableModel(State.READY, null, rows);
+		return new ChiosGuiResultTableModel(State.READY, READY_MESSAGE, rows);
 	}
 
 	public State getState() {
