@@ -1,5 +1,14 @@
 /***********************************************************************
  * CHIOS Stage 10C: read-only JavaFX display for CHIOS result rows.
+ *
+ * Stage 17B: result pane layout polish. The title, coordinate convention and
+ * status message now live in a distinct, opaque header band above the table.
+ * The table starts below the header with a clear margin so it never overlaps
+ * the header, and the pane paints an opaque background so underlying global
+ * result tables do not visually bleed through.
+ *
+ * This class remains a read-only display projection. It never writes JAG3D
+ * coordinates, observations, or project storage, and changes no mathematics.
  ***********************************************************************/
 package org.applied_geodesy.jag3d.ui.chios;
 
@@ -22,7 +31,25 @@ import javafx.scene.layout.VBox;
 import javafx.util.Callback;
 
 public final class ChiosResultDisplayPane extends BorderPane {
-	private final Label stateLabel = new Label();
+	/** Operator-facing title of the Pyrichios result pane. */
+	public static final String TITLE = "Pyrichios trajectory results";
+
+	// -----------------------------------------------------------------------
+	// Stage 17B operator-facing status banners.
+	//
+	// READY / EMPTY / ERROR / COMMITTED reuse the backend model messages, which
+	// already carry Pyrichios wording. The STALE banner is overridden here so
+	// the operator is told to "Run Pyrichios preview again"; the backend model
+	// constant ChiosGuiResultTableModel.STALE_MESSAGE is intentionally left
+	// unchanged for backward compatibility.
+	// -----------------------------------------------------------------------
+	static final String STALE_BANNER =
+			"Pyrichios trajectory result is stale. Run Pyrichios preview again before writeback.";
+
+	private final Label titleLabel      = new Label(TITLE);
+	private final Label conventionLabel = new Label(ChiosGuiResultTableModel.CONVENTION_LABEL);
+	private final Label statusLabel     = new Label();
+	private final VBox  headerContainer = new VBox(4);
 	private final TableView<ChiosGuiResultTableModel.Row> table =
 			new TableView<ChiosGuiResultTableModel.Row>();
 
@@ -54,8 +81,42 @@ public final class ChiosResultDisplayPane extends BorderPane {
 	public void setModel(ChiosGuiResultTableModel model) {
 		ChiosGuiResultTableModel safeModel = model == null ? ChiosGuiResultTableModel.empty() : model;
 		this.table.setItems(FXCollections.observableArrayList(safeModel.getRows()));
-		this.table.setPlaceholder(new Label(safeModel.getMessage()));
-		this.stateLabel.setText(safeModel.getMessage() == null ? "" : safeModel.getMessage());
+		this.table.setPlaceholder(new Label(displayBanner(safeModel)));
+		this.statusLabel.setText(statusLine(safeModel));
+	}
+
+	/**
+	 * Operator-facing banner text for a model. STALE is overridden to the
+	 * Pyrichios preview wording; all other states reuse the backend message.
+	 */
+	static String displayBanner(ChiosGuiResultTableModel model) {
+		if (model == null)
+			return ChiosGuiResultTableModel.EMPTY_MESSAGE;
+		if (model.getState() == ChiosGuiResultTableModel.State.STALE)
+			return STALE_BANNER;
+		return model.getMessage() == null ? "" : model.getMessage();
+	}
+
+	/** Short status prefix, e.g. "Status: Ready". */
+	static String statusPrefix(ChiosGuiResultTableModel.State state) {
+		if (state == null)
+			return "Status:";
+		switch (state) {
+			case READY:     return "Status: Ready";
+			case EMPTY:     return "Status: Empty";
+			case ERROR:     return "Status: Error";
+			case STALE:     return "Status: Stale";
+			case COMMITTED: return "Status: Committed";
+			default:        return "Status:";
+		}
+	}
+
+	/** Combined "Status: <state> — <banner>" line shown in the header band. */
+	static String statusLine(ChiosGuiResultTableModel model) {
+		if (model == null)
+			return statusPrefix(ChiosGuiResultTableModel.State.EMPTY) + " — "
+					+ ChiosGuiResultTableModel.EMPTY_MESSAGE;
+		return statusPrefix(model.getState()) + " — " + displayBanner(model);
 	}
 
 	public TableView<ChiosGuiResultTableModel.Row> getTable() {
@@ -63,11 +124,25 @@ public final class ChiosResultDisplayPane extends BorderPane {
 	}
 
 	private void init() {
-		Label titleLabel = new Label("Pyrichios trajectory results");
-		Label conventionLabel = new Label(ChiosGuiResultTableModel.CONVENTION_LABEL);
-		VBox header = new VBox(4, titleLabel, conventionLabel, this.stateLabel);
-		header.setPadding(new Insets(8, 8, 6, 8));
+		// --- Header band: title, coordinate convention, status -------------
+		// A distinct, opaque container that sits above the table and never
+		// overlaps the table headers or data rows.
+		this.titleLabel.setStyle("-fx-font-weight: bold; -fx-font-size: 13px;");
+		this.conventionLabel.setStyle("-fx-text-fill: #4a5560; -fx-font-size: 11px;");
+		this.statusLabel.setWrapText(true);
+		this.statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #2b2b2b;");
 
+		this.headerContainer.getChildren().setAll(
+				this.titleLabel, this.conventionLabel, this.statusLabel);
+		this.headerContainer.setFillWidth(true);
+		this.headerContainer.setPadding(new Insets(10, 12, 10, 12));
+		// Opaque header band with a bottom separator line.
+		this.headerContainer.setStyle(
+				"-fx-background-color: #eef2f6;"
+				+ "-fx-border-color: #b8c2cc;"
+				+ "-fx-border-width: 0 0 1 0;");
+
+		// --- Result table ---------------------------------------------------
 		this.table.setEditable(false);
 		this.table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
 		this.table.getColumns().add(stringColumn("Point id", new StringValue() {
@@ -75,7 +150,7 @@ public final class ChiosResultDisplayPane extends BorderPane {
 				return row.getPointId();
 			}
 		}, 170.0));
-		this.table.getColumns().add(stringColumn("Dynamic group id", new StringValue() {
+		this.table.getColumns().add(stringColumn("Group", new StringValue() {
 			@Override public String get(ChiosGuiResultTableModel.Row row) {
 				return row.getDynamicGroupId();
 			}
@@ -85,32 +160,32 @@ public final class ChiosResultDisplayPane extends BorderPane {
 				return Double.valueOf(row.getChainage());
 			}
 		}, 95.0));
-		this.table.getColumns().add(doubleColumn("Original Easting", new DoubleValue() {
+		this.table.getColumns().add(doubleColumn("Original E", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getOriginalEasting());
 			}
 		}, 130.0));
-		this.table.getColumns().add(doubleColumn("Original Northing", new DoubleValue() {
+		this.table.getColumns().add(doubleColumn("Original N", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getOriginalNorthing());
 			}
 		}, 130.0));
-		this.table.getColumns().add(doubleColumn("Adjusted Easting", new DoubleValue() {
+		this.table.getColumns().add(doubleColumn("Adjusted E", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getAdjustedEasting());
 			}
 		}, 130.0));
-		this.table.getColumns().add(doubleColumn("Adjusted Northing", new DoubleValue() {
+		this.table.getColumns().add(doubleColumn("Adjusted N", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getAdjustedNorthing());
 			}
 		}, 130.0));
-		this.table.getColumns().add(doubleColumn("Delta Easting", new DoubleValue() {
+		this.table.getColumns().add(doubleColumn("ΔE", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getDeltaEasting());
 			}
 		}, 115.0));
-		this.table.getColumns().add(doubleColumn("Delta Northing", new DoubleValue() {
+		this.table.getColumns().add(doubleColumn("ΔN", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getDeltaNorthing());
 			}
@@ -120,7 +195,7 @@ public final class ChiosResultDisplayPane extends BorderPane {
 				return row.getMovement();
 			}
 		}, 105.0));
-		// TODO Stage 17B: move to advanced/internal column group or hide by default.
+		// Advanced/internal diagnostic column kept visible for the operator.
 		this.table.getColumns().add(doubleColumn("Shared alignment parameter", new DoubleValue() {
 			@Override public Double get(ChiosGuiResultTableModel.Row row) {
 				return Double.valueOf(row.getSharedBHatIntercept());
@@ -132,9 +207,15 @@ public final class ChiosResultDisplayPane extends BorderPane {
 			}
 		}, 80.0));
 
-		this.setPadding(new Insets(6));
-		this.setTop(header);
+		// --- Assemble: opaque pane, header on top, table below header ------
+		// Opaque background so underlying global result tables (variance,
+		// statistics, etc.) do not visually bleed through the Pyrichios pane.
+		this.setStyle("-fx-background-color: white;");
+		this.setTop(this.headerContainer);
 		this.setCenter(this.table);
+		// The table starts below the header with adequate padding so the
+		// header never overlaps the table headers or data rows.
+		BorderPane.setMargin(this.table, new Insets(8, 0, 0, 0));
 	}
 
 	private static TableColumn<ChiosGuiResultTableModel.Row, String> stringColumn(
