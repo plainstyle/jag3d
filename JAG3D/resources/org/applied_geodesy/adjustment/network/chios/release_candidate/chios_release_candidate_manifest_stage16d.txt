@@ -1,0 +1,78 @@
+CHIOS Release Candidate Manifest — Stage 16D
+============================================
+
+STAGE                = 16D
+DATE                 = 2026-06-03
+STATUS               = RELEASE CANDIDATE FREEZE
+
+EXPECTED_TAG         = chios-stage16d-release-candidate-freeze-pass
+EXPECTED_GATE_COUNT  = 52
+EXPECTED_OUTPUT      = ALL 52 CHIOS GATES PASSED
+
+---
+
+Coordinate Convention
+---------------------
+JAG3D_X = NORTHING
+JAG3D_Y = EASTING
+CHIOS_MODEL = N = m_al * E + b  (Easting free, Northing derived)
+Coordinate axes must NOT be swapped at any integration boundary.
+
+---
+
+Capability Status
+-----------------
+STRAIGHT_LINE_VPW300_PRODUCTION          = SUPPORTED
+CIRCULAR_ARC_BACKEND_GUARDED_PRODUCTION  = SUPPORTED_WITH_EXPLICIT_GUARD
+CIRCULAR_ARC_GUI_WRITEBACK               = DISABLED
+CLOTHOID                                 = NOT_IMPLEMENTED
+EQUATION_ALIGNMENT                       = NOT_IMPLEMENTED
+IMPLICIT_VPW300_FALLBACK                 = PROHIBITED
+
+---
+
+Sign-Off and Validation Status
+-------------------------------
+PANOS_SIGNOFF_STATUS         = PENDING
+EXTERNAL_VALIDATION_STATUS   = NOT_COMPLETE
+ATTORNEY_REVIEW_STATUS       = REQUIRED
+
+---
+
+Release Candidate Artefact Paths
+---------------------------------
+RC Freeze Report  : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/release_candidate/STAGE16D_RELEASE_CANDIDATE_FREEZE.md
+RC Manifest       : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/release_candidate/chios_release_candidate_manifest_stage16d.txt
+RC Checklist      : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/release_candidate/STAGE16D_RELEASE_CANDIDATE_CHECKLIST.md
+RC Helper         : JAG3D/scripts/chios_stage16d_release_candidate_pack.sh
+RC Gate Runner    : JAG3D/scripts/run_chios_stage16d_all_gates.sh
+
+---
+
+Prior Stage Artefact Paths
+---------------------------
+Stage 15A audit   : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15A_TECHNICAL_AUDIT.md
+Stage 15B recon   : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15B_PANOS_THEORY_RECONCILIATION.md
+Stage 15C valid   : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/audit/STAGE15C_NUMERICAL_VALIDATION.md
+Stage 15D demo    : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/demo/STAGE15D_CHIOS_DEMO_GUIDE.md
+Stage 15E README  : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/release/STAGE15E_RELEASE_README.md
+Stage 16A IP disc : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/ip/STAGE16A_CHIOS_INVENTION_DISCLOSURE.md
+Stage 16B signoff : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/signoff/STAGE16B_PANOS_SIGNOFF_FORM.md
+Stage 16C ext val : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/external_validation/chios_external_validation_status_stage16c.txt
+
+---
+
+VPW300 Artefacts
+-----------------
+VPW300 config   : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/VPW300_chios_config.chios
+VPW300 fixture  : JAG3D/resources/org/applied_geodesy/adjustment/network/chios/vpw300_fixture.csv
+
+---
+
+Notes
+-----
+This is a release candidate freeze manifest.  It records the state of the
+CHIOS MVP at Stage 16D for review, sign-off, external validation, and
+attorney consultation.  It is not a claim of completed sign-off or completed
+external validation.  Attorney review is required before any public disclosure
+or filing decisions.
